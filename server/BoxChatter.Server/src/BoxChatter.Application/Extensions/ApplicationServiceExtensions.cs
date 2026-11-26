@@ -1,0 +1,28 @@
+using System.Reflection;
+using FluentValidation;
+using Mapster;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BoxChatter.Application.Extensions
+{
+    /// <summary>
+    /// Dependency injection extensions for registering Application layer services.
+    /// </summary>
+    public static class ApplicationServiceExtensions
+    {
+        /// <summary>
+        /// Registers Application layer services, validators, and object mapping configuration.
+        /// </summary>
+        /// <param name="services">The service collection to configure.</param>
+        /// <returns>The updated <see cref="IServiceCollection"/> instance.</returns>
+        public static IServiceCollection AddApplicationServices(this IServiceCollection services)
+        {
+            var assembly = Assembly.GetExecutingAssembly();
+
+            services.AddValidatorsFromAssembly(assembly);
+            TypeAdapterConfig.GlobalSettings.Scan(assembly);
+
+            return services;
+        }
+    }
+}

@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{8ACAD132-0451-4ABD-8D6F-B898BBDA8BB5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BoxChatter.Domain", "src\BoxChatter.Domain\BoxChatter.Domain.csproj", "{EBD702E5-9E9E-4C64-9F03-9DE97D21C953}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BoxChatter.Application", "src\BoxChatter.Application\BoxChatter.Application.csproj", "{5BA386EB-3AAC-4324-876E-28F0FC1278A5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BoxChatter.Infrastructure", "src\BoxChatter.Infrastructure\BoxChatter.Infrastructure.csproj", "{091CD22D-35EA-45FB-84B6-D147D5C25F1B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BoxChatter.API", "src\BoxChatter.API\BoxChatter.API.csproj", "{AE5E5CAB-480D-4841-A6EE-C9CB6DCCD836}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{FA6EE35F-CF62-4FF1-B6D3-87C123824DA5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BoxChatter.Tests", "tests\BoxChatter.Tests\BoxChatter.Tests.csproj", "{A61D3E29-4DAC-49F6-8BAB-EEB9EAB5B89B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{EBD702E5-9E9E-4C64-9F03-9DE97D21C953}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EBD702E5-9E9E-4C64-9F03-9DE97D21C953}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EBD702E5-9E9E-4C64-9F03-9DE97D21C953}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EBD702E5-9E9E-4C64-9F03-9DE97D21C953}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5BA386EB-3AAC-4324-876E-28F0FC1278A5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5BA386EB-3AAC-4324-876E-28F0FC1278A5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5BA386EB-3AAC-4324-876E-28F0FC1278A5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5BA386EB-3AAC-4324-876E-28F0FC1278A5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{091CD22D-35EA-45FB-84B6-D147D5C25F1B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{091CD22D-35EA-45FB-84B6-D147D5C25F1B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{091CD22D-35EA-45FB-84B6-D147D5C25F1B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{091CD22D-35EA-45FB-84B6-D147D5C25F1B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AE5E5CAB-480D-4841-A6EE-C9CB6DCCD836}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AE5E5CAB-480D-4841-A6EE-C9CB6DCCD836}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AE5E5CAB-480D-4841-A6EE-C9CB6DCCD836}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AE5E5CAB-480D-4841-A6EE-C9CB6DCCD836}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A61D3E29-4DAC-49F6-8BAB-EEB9EAB5B89B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A61D3E29-4DAC-49F6-8BAB-EEB9EAB5B89B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A61D3E29-4DAC-49F6-8BAB-EEB9EAB5B89B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A61D3E29-4DAC-49F6-8BAB-EEB9EAB5B89B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{EBD702E5-9E9E-4C64-9F03-9DE97D21C953} = {8ACAD132-0451-4ABD-8D6F-B898BBDA8BB5}
+		{5BA386EB-3AAC-4324-876E-28F0FC1278A5} = {8ACAD132-0451-4ABD-8D6F-B898BBDA8BB5}
+		{091CD22D-35EA-45FB-84B6-D147D5C25F1B} = {8ACAD132-0451-4ABD-8D6F-B898BBDA8BB5}
+		{AE5E5CAB-480D-4841-A6EE-C9CB6DCCD836} = {8ACAD132-0451-4ABD-8D6F-B898BBDA8BB5}
+		{A61D3E29-4DAC-49F6-8BAB-EEB9EAB5B89B} = {FA6EE35F-CF62-4FF1-B6D3-87C123824DA5}
+	EndGlobalSection
+EndGlobal
