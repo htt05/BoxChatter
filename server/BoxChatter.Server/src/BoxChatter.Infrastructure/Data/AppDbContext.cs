@@ -1,3 +1,4 @@
+using BoxChatter.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BoxChatter.Infrastructure.Data
@@ -15,6 +16,16 @@ namespace BoxChatter.Infrastructure.Data
             : base(options)
         {
         }
+
+        /// <summary>
+        /// Gets or sets the users table.
+        /// </summary>
+        public DbSet<User> Users => Set<User>();
+
+        /// <summary>
+        /// Gets or sets the refresh tokens table.
+        /// </summary>
+        public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
         /// <summary>
         /// Configures entity mappings by scanning the Infrastructure assembly for configurations.

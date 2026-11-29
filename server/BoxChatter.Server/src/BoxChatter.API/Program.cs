@@ -23,12 +23,16 @@ namespace BoxChatter.API
 
             builder.Services.AddApplicationServices();
             builder.Services.AddInfrastructureServices(builder.Configuration);
+            builder.Services.AddForwardedHeadersConfiguration(builder.Configuration);
             builder.Services.AddCorsPolicy(builder.Configuration);
+            builder.Services.AddJwtAuthentication(builder.Configuration);
+            builder.Services.AddRateLimitingPolicies();
             builder.Services.AddControllers();
             builder.Services.AddSwaggerDocumentation();
 
             var app = builder.Build();
 
+            app.UseConfiguredForwardedHeaders(builder.Configuration);
             app.UseMiddleware<GlobalExceptionMiddleware>();
             app.UseSerilogRequestLogging();
             app.UseSwaggerDocumentation();
@@ -39,6 +43,8 @@ namespace BoxChatter.API
             }
 
             app.UseCors(CorsExtensions.DefaultCorsPolicyName);
+            app.UseRateLimiter();
+            app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();
 
