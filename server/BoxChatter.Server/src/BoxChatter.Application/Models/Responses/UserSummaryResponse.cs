@@ -31,6 +31,11 @@ namespace BoxChatter.Application.Models.Responses
         public string? AvatarUrl { get; set; }
 
         /// <summary>
+        /// Gets or sets the optional cover image URL.
+        /// </summary>
+        public string? CoverUrl { get; set; }
+
+        /// <summary>
         /// Gets or sets the optional biography.
         /// </summary>
         public string? Bio { get; set; }

@@ -1,43 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
-import type { AxiosError } from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '@/api/authApi';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { ChangePasswordRequest, LoginRequest, RegisterRequest } from '@/types/auth';
+import { extractApiErrorMessage } from '@/utils/errorMessage';
 
-interface ProblemDetailsPayload {
-  detail?: string;
-  title?: string;
-  errors?: Record<string, string[]>;
-}
-
-export function extractAuthErrorMessage(error: unknown, fallback: string): string {
-  const axiosError = error as AxiosError<ProblemDetailsPayload> | undefined;
-  const status = axiosError?.response?.status;
-  const data = axiosError?.response?.data;
-
-  if (status === 429) {
-    return data?.detail ?? 'Too many attempts. Please wait a minute and try again.';
-  }
-
-  if (data?.errors) {
-    const firstFieldErrors = Object.values(data.errors)[0];
-    if (firstFieldErrors && firstFieldErrors.length > 0) {
-      return firstFieldErrors[0];
-    }
-  }
-
-  if (data?.detail) {
-    return data.detail;
-  }
-
-  if (data?.title) {
-    return data.title;
-  }
-
-  return fallback;
-}
+export const extractAuthErrorMessage = extractApiErrorMessage;
 
 export function useLogin() {
   const setAuth = useAuthStore((state) => state.setAuth);

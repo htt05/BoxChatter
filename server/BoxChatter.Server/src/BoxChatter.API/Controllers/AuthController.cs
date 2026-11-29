@@ -1,12 +1,9 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using BoxChatter.API.Extensions;
 using BoxChatter.API.Filters;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Application.Models.Requests;
 using BoxChatter.Application.Models.Responses;
 using BoxChatter.Application.Models.Settings;
-using BoxChatter.Domain.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -167,7 +164,7 @@ namespace BoxChatter.API.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<ActionResult<UserSummaryResponse>> GetCurrentUser(CancellationToken cancellationToken)
         {
-            var userId = GetCurrentUserId();
+            var userId = User.GetCurrentUserId();
             var user = await _authService.GetCurrentUserAsync(userId, cancellationToken);
             return Ok(user);
         }
@@ -195,24 +192,11 @@ namespace BoxChatter.API.Controllers
                 return ValidationProblem(new ValidationProblemDetails(validationResult.ToDictionary()));
             }
 
-            var userId = GetCurrentUserId();
+            var userId = User.GetCurrentUserId();
             await _authService.ChangePasswordAsync(userId, request, cancellationToken);
 
             DeleteRefreshTokenCookie();
             return Ok();
-        }
-
-        private Guid GetCurrentUserId()
-        {
-            var rawUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-
-            if (!Guid.TryParse(rawUserId, out var userId))
-            {
-                throw new AppException("Invalid user identity claim.", StatusCodes.Status401Unauthorized);
-            }
-
-            return userId;
         }
 
         private string? GetClientIpAddress()

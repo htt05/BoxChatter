@@ -36,8 +36,14 @@ namespace BoxChatter.Infrastructure.Configurations
             builder.Property(u => u.AvatarUrl)
                 .HasMaxLength(500);
 
+            builder.Property(u => u.AvatarPublicId)
+                .HasMaxLength(255);
+
             builder.Property(u => u.CoverUrl)
                 .HasMaxLength(500);
+
+            builder.Property(u => u.CoverPublicId)
+                .HasMaxLength(255);
 
             builder.Property(u => u.Bio)
                 .HasMaxLength(500);

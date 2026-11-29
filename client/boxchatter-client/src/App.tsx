@@ -2,8 +2,14 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppInitializer } from '@/features/auth/components/AppInitializer';
 import { GuestRoute } from '@/features/auth/components/GuestRoute';
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute';
+import { MainLayout } from '@/features/layout/components/MainLayout';
+import { FriendsPage } from '@/pages/FriendsPage';
+import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
+import { MessagesPage } from '@/pages/MessagesPage';
+import { ProfilePage } from '@/pages/ProfilePage';
 import { RegisterPage } from '@/pages/RegisterPage';
+import { SearchPage } from '@/pages/SearchPage';
 import { SystemCheckPage } from '@/pages/SystemCheckPage';
 
 export function App() {
@@ -26,14 +32,22 @@ export function App() {
             </GuestRoute>
           }
         />
+
         <Route
-          path="/"
           element={
             <ProtectedRoute>
-              <SystemCheckPage />
+              <MainLayout />
             </ProtectedRoute>
           }
-        />
+        >
+          <Route path="/" element={<HomePage />} />
+          <Route path="/profile/:userId" element={<ProfilePage />} />
+          <Route path="/friends" element={<FriendsPage />} />
+          <Route path="/search" element={<SearchPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/system-check" element={<SystemCheckPage />} />
+        </Route>
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppInitializer>
