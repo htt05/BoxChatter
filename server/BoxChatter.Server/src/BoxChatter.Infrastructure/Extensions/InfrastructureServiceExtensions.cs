@@ -1,6 +1,7 @@
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Infrastructure.Data;
 using BoxChatter.Infrastructure.Repositories;
+using BoxChatter.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +14,7 @@ namespace BoxChatter.Infrastructure.Extensions
     public static class InfrastructureServiceExtensions
     {
         /// <summary>
-        /// Registers database context and repository services in the dependency injection container.
+        /// Registers database context, repositories, unit of work, and security services.
         /// </summary>
         /// <param name="services">The service collection to configure.</param>
         /// <param name="configuration">The application configuration containing connection strings.</param>
@@ -39,6 +40,12 @@ namespace BoxChatter.Infrastructure.Extensions
             });
 
             services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
+            services.AddScoped<IUserRepository, UserRepository>();
+            services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+            services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+            services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+            services.AddSingleton<ITokenService, JwtTokenService>();
 
             return services;
         }

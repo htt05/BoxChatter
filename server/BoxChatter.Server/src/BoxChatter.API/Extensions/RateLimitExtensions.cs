@@ -1,0 +1,92 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BoxChatter.API.Extensions
+{
+    /// <summary>
+    /// Dependency injection extensions for configuring API rate limiting policies.
+    /// </summary>
+    public static class RateLimitExtensions
+    {
+        /// <summary>
+        /// The strict rate limit policy name applied to login, register, and password change endpoints.
+        /// </summary>
+        public const string AuthStrictPolicy = "auth-strict";
+
+        /// <summary>
+        /// The rate limit policy name applied to refresh token rotation requests.
+        /// </summary>
+        public const string AuthRefreshPolicy = "auth-refresh";
+
+        private static readonly JsonSerializerOptions _jsonOptions = new()
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        };
+
+        /// <summary>
+        /// Registers rate limiting policies for authentication endpoints.
+        /// </summary>
+        /// <param name="services">The service collection to configure.</param>
+        /// <returns>The updated <see cref="IServiceCollection"/> instance.</returns>
+        public static IServiceCollection AddRateLimitingPolicies(this IServiceCollection services)
+        {
+            services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+                options.AddPolicy(
+                    AuthStrictPolicy,
+                    context => CreateIpFixedWindowLimiter(context, permitLimit: 5, window: TimeSpan.FromMinutes(1)));
+
+                options.AddPolicy(
+                    AuthRefreshPolicy,
+                    context => CreateIpFixedWindowLimiter(context, permitLimit: 20, window: TimeSpan.FromMinutes(1)));
+
+                options.OnRejected = async (context, cancellationToken) =>
+                {
+                    var httpContext = context.HttpContext;
+                    var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
+
+                    var problemDetails = new ProblemDetails
+                    {
+                        Status = StatusCodes.Status429TooManyRequests,
+                        Title = "Too Many Requests",
+                        Detail = "Too many authentication attempts. Please try again in a minute.",
+                        Instance = httpContext.Request.Path
+                    };
+
+                    problemDetails.Extensions["traceId"] = traceId;
+
+                    httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                    httpContext.Response.ContentType = "application/problem+json";
+
+                    var payload = JsonSerializer.Serialize(problemDetails, _jsonOptions);
+                    await httpContext.Response.WriteAsync(payload, cancellationToken);
+                };
+            });
+
+            return services;
+        }
+
+        private static RateLimitPartition<string> CreateIpFixedWindowLimiter(
+            HttpContext context,
+            int permitLimit,
+            TimeSpan window)
+        {
+            var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+            return RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: clientIp,
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permitLimit,
+                    Window = window,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                });
+        }
+    }
+}

@@ -1,4 +1,6 @@
 using System.Reflection;
+using BoxChatter.Application.Interfaces;
+using BoxChatter.Application.Services;
 using FluentValidation;
 using Mapster;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +23,8 @@ namespace BoxChatter.Application.Extensions
 
             services.AddValidatorsFromAssembly(assembly);
             TypeAdapterConfig.GlobalSettings.Scan(assembly);
+
+            services.AddScoped<IAuthService, AuthService>();
 
             return services;
         }
