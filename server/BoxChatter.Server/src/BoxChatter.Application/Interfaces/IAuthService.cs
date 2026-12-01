@@ -33,13 +33,13 @@ namespace BoxChatter.Application.Interfaces
             CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Rotates an active refresh token and issues a new access token and refresh token pair.
+        /// Validates an active refresh token, rotates it when past half of its lifetime, and issues a new access token.
         /// </summary>
         /// <param name="rawRefreshToken">The raw refresh token from the HttpOnly cookie.</param>
         /// <param name="ipAddress">The client IP address.</param>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-        /// <returns>The new authentication response and replacement raw refresh token.</returns>
-        Task<(AuthResponse Response, string RawRefreshToken)> RefreshTokenAsync(
+        /// <returns>The new authentication response and optional replacement raw refresh token (<c>null</c> when not rotated).</returns>
+        Task<(AuthResponse Response, string? RawRefreshToken)> RefreshTokenAsync(
             string? rawRefreshToken,
             string? ipAddress,
             CancellationToken cancellationToken = default);

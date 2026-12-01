@@ -22,5 +22,13 @@ namespace BoxChatter.Application.Interfaces
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
         Task RevokeAllUserTokensAsync(Guid userId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Deletes expired or old revoked refresh tokens created before the specified UTC cutoff.
+        /// </summary>
+        /// <param name="cutoffUtc">The UTC timestamp threshold for purging old tokens.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>The number of deleted token records.</returns>
+        Task<int> DeleteExpiredOrOldRevokedTokensAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default);
     }
 }
