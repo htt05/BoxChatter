@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Center, Loader, Stack, Text } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import axios from 'axios';
 import { authApi } from '@/api/authApi';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { AuthResponse } from '@/types/auth';
@@ -34,8 +36,15 @@ export function AppInitializer({ children }: AppInitializerProps) {
         if (isMounted) {
           setAuth(data.accessToken, data.user);
         }
-      } catch {
+      } catch (error) {
         if (isMounted) {
+          if (axios.isAxiosError(error) && error.response?.status === 429) {
+            notifications.show({
+              title: 'Quá nhiều yêu cầu',
+              message: 'Bạn thao tác tải lại trang quá nhanh. Vui lòng thử lại sau ít phút.',
+              color: 'orange',
+            });
+          }
           setInitialized(true);
         }
       }

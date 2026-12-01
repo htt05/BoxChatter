@@ -142,14 +142,18 @@ namespace BoxChatter.Application.Services
             var oldCoverPublicId = user.CoverPublicId;
 
             var normalizedAvatarUrl = NormalizeOptionalValue(request.AvatarUrl);
+            var requestedAvatarPublicId = NormalizeOptionalValue(request.AvatarPublicId);
+            ValidateMediaOwnership(requestedAvatarPublicId, user.AvatarPublicId, currentUserId);
             var normalizedAvatarPublicId = normalizedAvatarUrl is null
                 ? null
-                : NormalizeOptionalValue(request.AvatarPublicId) ?? user.AvatarPublicId;
+                : requestedAvatarPublicId ?? user.AvatarPublicId;
 
             var normalizedCoverUrl = NormalizeOptionalValue(request.CoverUrl);
+            var requestedCoverPublicId = NormalizeOptionalValue(request.CoverPublicId);
+            ValidateMediaOwnership(requestedCoverPublicId, user.CoverPublicId, currentUserId);
             var normalizedCoverPublicId = normalizedCoverUrl is null
                 ? null
-                : NormalizeOptionalValue(request.CoverPublicId) ?? user.CoverPublicId;
+                : requestedCoverPublicId ?? user.CoverPublicId;
 
             user.FullName = request.FullName.Trim();
             user.Bio = NormalizeOptionalValue(request.Bio);
@@ -161,8 +165,8 @@ namespace BoxChatter.Application.Services
             _userRepository.Update(user);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            await TryDeleteReplacedAssetAsync(oldAvatarPublicId, normalizedAvatarPublicId, cancellationToken);
-            await TryDeleteReplacedAssetAsync(oldCoverPublicId, normalizedCoverPublicId, cancellationToken);
+            await TryDeleteReplacedAssetAsync(currentUserId, oldAvatarPublicId, normalizedAvatarPublicId, cancellationToken);
+            await TryDeleteReplacedAssetAsync(currentUserId, oldCoverPublicId, normalizedCoverPublicId, cancellationToken);
 
             var friendsCount = await _friendshipRepository.GetFriendsCountAsync(currentUserId, cancellationToken);
 
@@ -310,12 +314,42 @@ namespace BoxChatter.Application.Services
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
+        private static void ValidateMediaOwnership(
+            string? requestedPublicId,
+            string? currentPublicId,
+            Guid currentUserId)
+        {
+            if (requestedPublicId is null
+                || string.Equals(requestedPublicId, currentPublicId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (!IsAssetOwnedByUser(requestedPublicId, currentUserId))
+            {
+                throw new AppException("You do not have permission to reference this media asset.", 403);
+            }
+        }
+
+        private static bool IsAssetOwnedByUser(string publicId, Guid userId)
+        {
+            if (publicId.Contains("..", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return publicId.Contains($"/{userId:N}/", StringComparison.OrdinalIgnoreCase);
+        }
+
         private async Task TryDeleteReplacedAssetAsync(
+            Guid currentUserId,
             string? oldPublicId,
             string? newPublicId,
             CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(oldPublicId) || string.Equals(oldPublicId, newPublicId, StringComparison.Ordinal))
+            if (string.IsNullOrWhiteSpace(oldPublicId)
+                || string.Equals(oldPublicId, newPublicId, StringComparison.Ordinal)
+                || !IsAssetOwnedByUser(oldPublicId, currentUserId))
             {
                 return;
             }

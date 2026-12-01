@@ -115,13 +115,15 @@ namespace BoxChatter.Tests.Services
         {
             // Arrange
             var userId = Guid.NewGuid();
+            var oldPublicId = $"boxchatter/avatars/{userId:N}/old";
+            var newPublicId = $"boxchatter/avatars/{userId:N}/new";
             var user = new User
             {
                 Id = userId,
                 Username = "john",
                 FullName = "John",
                 AvatarUrl = "https://example.com/old.jpg",
-                AvatarPublicId = "boxchatter/avatars/old"
+                AvatarPublicId = oldPublicId
             };
 
             _userRepositoryMock
@@ -136,7 +138,7 @@ namespace BoxChatter.Tests.Services
                 FullName = "  John Doe  ",
                 Bio = "  Hello world  ",
                 AvatarUrl = "https://example.com/new.jpg",
-                AvatarPublicId = "boxchatter/avatars/new"
+                AvatarPublicId = newPublicId
             };
 
             // Act
@@ -150,8 +152,44 @@ namespace BoxChatter.Tests.Services
 
             _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
             _fileStorageServiceMock.Verify(
-                s => s.DeleteAsync("boxchatter/avatars/old", It.IsAny<CancellationToken>()),
+                s => s.DeleteAsync(oldPublicId, It.IsAny<CancellationToken>()),
                 Times.Once);
+        }
+
+        [Fact]
+        public async Task UpdateProfileAsync_WithOtherUsersMediaPublicId_ThrowsForbidden403()
+        {
+            // Arrange
+            var userId = Guid.NewGuid();
+            var victimId = Guid.NewGuid();
+            var user = new User
+            {
+                Id = userId,
+                Username = "attacker",
+                FullName = "Attacker"
+            };
+
+            _userRepositoryMock
+                .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(user);
+
+            var request = new UpdateProfileRequest
+            {
+                FullName = "Attacker",
+                AvatarUrl = "https://example.com/victim.jpg",
+                AvatarPublicId = $"local:avatars/{victimId:N}/victim-file.jpg"
+            };
+
+            // Act
+            var act = () => _sut.UpdateProfileAsync(userId, request);
+
+            // Assert
+            await act.Should().ThrowAsync<AppException>()
+                .Where(ex => ex.StatusCode == 403);
+            _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _fileStorageServiceMock.Verify(
+                s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+                Times.Never);
         }
 
         [Fact]

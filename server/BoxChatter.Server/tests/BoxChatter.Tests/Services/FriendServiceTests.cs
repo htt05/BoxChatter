@@ -330,5 +330,90 @@ namespace BoxChatter.Tests.Services
             await act.Should().ThrowAsync<AppException>()
                 .Where(ex => ex.StatusCode == 404);
         }
+
+        [Fact]
+        public async Task BlockUserAsync_WhenPendingRequestFromTargetExists_FlipsDirectionAndSetsBlocked()
+        {
+            // Arrange
+            var currentUserId = Guid.NewGuid();
+            var targetId = Guid.NewGuid();
+            var existing = new Friendship
+            {
+                Id = Guid.NewGuid(),
+                RequesterId = targetId,
+                AddresseeId = currentUserId,
+                Status = FriendshipStatus.Pending
+            };
+
+            _userRepositoryMock
+                .Setup(r => r.GetByIdAsync(targetId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new User { Id = targetId, Username = "bob", FullName = "Bob" });
+            _friendshipRepositoryMock
+                .Setup(r => r.GetBetweenUsersAsync(currentUserId, targetId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(existing);
+
+            // Act
+            await _sut.BlockUserAsync(currentUserId, targetId);
+
+            // Assert
+            existing.RequesterId.Should().Be(currentUserId);
+            existing.AddresseeId.Should().Be(targetId);
+            existing.Status.Should().Be(FriendshipStatus.Blocked);
+            _friendshipRepositoryMock.Verify(r => r.Update(existing), Times.Once);
+            _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task BlockUserAsync_WhenAlreadyBlockedByTarget_ThrowsNotFound404()
+        {
+            // Arrange
+            var currentUserId = Guid.NewGuid();
+            var targetId = Guid.NewGuid();
+
+            _userRepositoryMock
+                .Setup(r => r.GetByIdAsync(targetId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new User { Id = targetId, Username = "bob", FullName = "Bob" });
+            _friendshipRepositoryMock
+                .Setup(r => r.GetBetweenUsersAsync(currentUserId, targetId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Friendship
+                {
+                    Id = Guid.NewGuid(),
+                    RequesterId = targetId,
+                    AddresseeId = currentUserId,
+                    Status = FriendshipStatus.Blocked
+                });
+
+            // Act
+            var act = () => _sut.BlockUserAsync(currentUserId, targetId);
+
+            // Assert
+            await act.Should().ThrowAsync<AppException>()
+                .Where(ex => ex.StatusCode == 404);
+        }
+
+        [Fact]
+        public async Task AcceptRequestAsync_WhenAlreadyAccepted_ThrowsConflict409()
+        {
+            // Arrange
+            var addresseeId = Guid.NewGuid();
+            var requestId = Guid.NewGuid();
+
+            _friendshipRepositoryMock
+                .Setup(r => r.GetByIdAsync(requestId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Friendship
+                {
+                    Id = requestId,
+                    RequesterId = Guid.NewGuid(),
+                    AddresseeId = addresseeId,
+                    Status = FriendshipStatus.Accepted
+                });
+
+            // Act
+            var act = () => _sut.AcceptRequestAsync(addresseeId, requestId);
+
+            // Assert
+            await act.Should().ThrowAsync<AppException>()
+                .Where(ex => ex.StatusCode == 409);
+        }
     }
 }

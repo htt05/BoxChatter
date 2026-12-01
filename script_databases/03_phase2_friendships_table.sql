@@ -30,6 +30,8 @@ BEGIN
         Id          UNIQUEIDENTIFIER NOT NULL,
         RequesterId UNIQUEIDENTIFIER NOT NULL,
         AddresseeId UNIQUEIDENTIFIER NOT NULL,
+        PairUser1Id AS (CASE WHEN RequesterId < AddresseeId THEN RequesterId ELSE AddresseeId END) PERSISTED,
+        PairUser2Id AS (CASE WHEN RequesterId < AddresseeId THEN AddresseeId ELSE RequesterId END) PERSISTED,
         Status      INT              NOT NULL,
         CreatedAt   DATETIME2        NOT NULL CONSTRAINT DF_Friendships_CreatedAt DEFAULT (SYSUTCDATETIME()),
         UpdatedAt   DATETIME2        NOT NULL CONSTRAINT DF_Friendships_UpdatedAt DEFAULT (SYSUTCDATETIME()),
@@ -53,6 +55,16 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE NONCLUSTERED INDEX IX_Friendships_RequesterId_AddresseeId
         ON dbo.Friendships (RequesterId, AddresseeId);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_Friendships_UserPair_Unique' AND object_id = OBJECT_ID(N'dbo.Friendships')
+)
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX IX_Friendships_UserPair_Unique
+        ON dbo.Friendships (PairUser1Id, PairUser2Id);
 END;
 GO
 

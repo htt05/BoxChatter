@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
 import { friendApi } from '@/api/friendApi';
+import { useAuthStore } from '@/stores/useAuthStore';
 import type { FriendRequestType } from '@/types/friend';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 
@@ -14,12 +15,18 @@ export const friendQueryKeys = {
 
 function useInvalidateFriendGraph() {
   const queryClient = useQueryClient();
+  const currentUserId = useAuthStore((state) => state.user?.id);
 
   return (targetUserId?: string) => {
     void queryClient.invalidateQueries({ queryKey: friendQueryKeys.all });
     void queryClient.invalidateQueries({ queryKey: ['users', 'search'] });
+    if (currentUserId) {
+      void queryClient.invalidateQueries({ queryKey: ['user', currentUserId] });
+      void queryClient.invalidateQueries({ queryKey: ['user', currentUserId, 'friends'] });
+    }
     if (targetUserId) {
       void queryClient.invalidateQueries({ queryKey: ['user', targetUserId] });
+      void queryClient.invalidateQueries({ queryKey: ['user', targetUserId, 'friends'] });
     }
   };
 }
@@ -35,6 +42,7 @@ export function useFriendRequests(type: FriendRequestType) {
   return useQuery({
     queryKey: friendQueryKeys.requests(type),
     queryFn: () => friendApi.getRequests(type),
+    staleTime: 0,
   });
 }
 

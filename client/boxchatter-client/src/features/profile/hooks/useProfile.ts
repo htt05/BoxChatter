@@ -18,6 +18,7 @@ export function useUserProfile(userId: string | undefined) {
     queryKey: userQueryKeys.profile(userId ?? ''),
     queryFn: () => userApi.getProfile(userId!),
     enabled: Boolean(userId),
+    staleTime: 0,
     retry: false,
   });
 }
@@ -27,6 +28,7 @@ export function useUserFriends(userId: string | undefined, enabled = true) {
     queryKey: userQueryKeys.friends(userId ?? ''),
     queryFn: () => userApi.getUserFriends(userId!),
     enabled: Boolean(userId) && enabled,
+    retry: false,
   });
 }
 

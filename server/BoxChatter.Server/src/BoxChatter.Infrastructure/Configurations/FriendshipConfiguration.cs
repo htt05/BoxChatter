@@ -48,6 +48,20 @@ namespace BoxChatter.Infrastructure.Configurations
                 .IsUnique()
                 .HasDatabaseName("IX_Friendships_RequesterId_AddresseeId");
 
+            builder.Property<Guid>("PairUser1Id")
+                .HasComputedColumnSql(
+                    "CASE WHEN [RequesterId] < [AddresseeId] THEN [RequesterId] ELSE [AddresseeId] END",
+                    stored: true);
+
+            builder.Property<Guid>("PairUser2Id")
+                .HasComputedColumnSql(
+                    "CASE WHEN [RequesterId] < [AddresseeId] THEN [AddresseeId] ELSE [RequesterId] END",
+                    stored: true);
+
+            builder.HasIndex("PairUser1Id", "PairUser2Id")
+                .IsUnique()
+                .HasDatabaseName("IX_Friendships_UserPair_Unique");
+
             builder.HasIndex(f => new { f.AddresseeId, f.Status })
                 .HasDatabaseName("IX_Friendships_AddresseeId_Status");
 

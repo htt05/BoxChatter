@@ -67,10 +67,13 @@ namespace BoxChatter.Infrastructure.Services
                 .TrimStart(Path.DirectorySeparatorChar);
 
             var rootFullPath = Path.GetFullPath(_uploadsRootPath);
+            var rootWithSeparator = rootFullPath.EndsWith(Path.DirectorySeparatorChar)
+                ? rootFullPath
+                : rootFullPath + Path.DirectorySeparatorChar;
             var targetFullPath = Path.GetFullPath(Path.Combine(rootFullPath, relativePath));
 
-            // Guard against path traversal outside uploads root
-            if (!targetFullPath.StartsWith(rootFullPath, StringComparison.OrdinalIgnoreCase))
+            // Guard against path traversal outside uploads root (including sibling prefix directories)
+            if (!targetFullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
             {
                 _logger.LogWarning("Rejected local delete outside uploads directory for PublicId {PublicId}", publicId);
                 return Task.CompletedTask;
@@ -123,12 +126,22 @@ namespace BoxChatter.Infrastructure.Services
 
         private static string SanitizeFolder(string folder)
         {
-            var cleaned = folder.Trim().Trim('/', '\\').ToLowerInvariant();
-            return cleaned switch
+            var segments = folder
+                .Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            var baseFolder = segments.Length > 0 ? segments[0].ToLowerInvariant() : string.Empty;
+            var safeBase = baseFolder switch
             {
-                "avatars" or "covers" or "posts" or "chat" => cleaned,
+                "avatars" or "covers" or "posts" or "chat" => baseFolder,
                 _ => "misc"
             };
+
+            if (segments.Length > 1 && Guid.TryParseExact(segments[1], "N", out var ownerGuid))
+            {
+                return $"{safeBase}/{ownerGuid:N}";
+            }
+
+            return safeBase;
         }
     }
 }

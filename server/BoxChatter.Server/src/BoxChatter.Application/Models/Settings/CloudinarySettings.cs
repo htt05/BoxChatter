@@ -11,6 +11,12 @@ namespace BoxChatter.Application.Models.Settings
         public const string SectionName = "CloudinarySettings";
 
         /// <summary>
+        /// Gets or sets a value indicating whether Cloudinary storage is enabled.
+        /// When <c>false</c>, local file storage fallback is used.
+        /// </summary>
+        public bool Enabled { get; set; }
+
+        /// <summary>
         /// Gets or sets the Cloudinary cloud name.
         /// </summary>
         public string CloudName { get; set; } = string.Empty;
@@ -34,7 +40,8 @@ namespace BoxChatter.Application.Models.Settings
         /// Gets a value indicating whether valid Cloudinary credentials are configured.
         /// </summary>
         public bool IsConfigured =>
-            !string.IsNullOrWhiteSpace(CloudName)
+            Enabled
+            && !string.IsNullOrWhiteSpace(CloudName)
             && !string.IsNullOrWhiteSpace(ApiKey)
             && !string.IsNullOrWhiteSpace(ApiSecret)
             && !CloudName.StartsWith('<')

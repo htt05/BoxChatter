@@ -66,18 +66,23 @@ namespace BoxChatter.Infrastructure.Extensions
             }
             else
             {
-                var uploadsPath = string.IsNullOrWhiteSpace(localUploadsRootPath)
-                    ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads")
-                    : localUploadsRootPath;
-
-                services.AddSingleton<IFileStorageService>(sp =>
-                {
-                    var logger = sp.GetRequiredService<ILogger<LocalFileStorageService>>();
-                    return new LocalFileStorageService(uploadsPath, logger);
-                });
+                RegisterLocalFileStorage(services, localUploadsRootPath);
             }
 
             return services;
+        }
+
+        private static void RegisterLocalFileStorage(IServiceCollection services, string? localUploadsRootPath)
+        {
+            var uploadsPath = string.IsNullOrWhiteSpace(localUploadsRootPath)
+                ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads")
+                : localUploadsRootPath;
+
+            services.AddSingleton<IFileStorageService>(sp =>
+            {
+                var logger = sp.GetRequiredService<ILogger<LocalFileStorageService>>();
+                return new LocalFileStorageService(uploadsPath, logger);
+            });
         }
     }
 }

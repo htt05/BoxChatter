@@ -1,20 +1,22 @@
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Application.Models.Responses;
 using BoxChatter.Application.Models.Settings;
 using BoxChatter.Domain.Exceptions;
-using CloudinaryDotNet;
-using CloudinaryDotNet.Actions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace BoxChatter.Infrastructure.Services
 {
     /// <summary>
-    /// Stores uploaded images and files in Cloudinary.
+    /// Stores uploaded images and files in Cloudinary via its signed REST API without external SDK dependencies.
     /// </summary>
-    public class CloudinaryStorageService : IFileStorageService
+    public sealed class CloudinaryStorageService : IFileStorageService, IDisposable
     {
-        private readonly Cloudinary _cloudinary;
+        private readonly HttpClient _httpClient;
         private readonly CloudinarySettings _settings;
         private readonly ILogger<CloudinaryStorageService> _logger;
 
@@ -29,85 +31,45 @@ namespace BoxChatter.Infrastructure.Services
         {
             _settings = settings.Value;
             _logger = logger;
-
-            var account = new Account(_settings.CloudName, _settings.ApiKey, _settings.ApiSecret);
-            _cloudinary = new Cloudinary(account)
+            _httpClient = new HttpClient
             {
-                Api = { Secure = true }
+                BaseAddress = new Uri($"https://api.cloudinary.com/v1_1/{_settings.CloudName}/")
             };
         }
 
         /// <inheritdoc />
-        public async Task<MediaUploadResult> UploadImageAsync(
+        public Task<MediaUploadResult> UploadImageAsync(
             Stream fileStream,
             string fileName,
             string folder,
             CancellationToken cancellationToken = default)
         {
-            var targetFolder = BuildFolderPath(folder);
-            var uploadParams = new ImageUploadParams
-            {
-                File = new FileDescription(fileName, fileStream),
-                Folder = targetFolder,
-                UseFilename = false,
-                UniqueFilename = true,
-                Overwrite = false
-            };
-
-            var result = await _cloudinary.UploadAsync(uploadParams, cancellationToken);
-            if (result.Error is not null)
-            {
-                _logger.LogError("Cloudinary image upload failed: {Message}", result.Error.Message);
-                throw new AppException($"Media upload failed: {result.Error.Message}", 502);
-            }
-
-            return new MediaUploadResult
-            {
-                Url = result.SecureUrl?.ToString() ?? result.Url?.ToString() ?? string.Empty,
-                PublicId = result.PublicId ?? string.Empty,
-                Width = result.Width > 0 ? result.Width : null,
-                Height = result.Height > 0 ? result.Height : null,
-                Format = result.Format ?? Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant(),
-                Bytes = result.Bytes,
-                MediaType = "image"
-            };
+            return UploadCoreAsync(
+                fileStream,
+                fileName,
+                contentType: "application/octet-stream",
+                folder,
+                resourceType: "image",
+                mediaType: "image",
+                cancellationToken);
         }
 
         /// <inheritdoc />
-        public async Task<MediaUploadResult> UploadFileAsync(
+        public Task<MediaUploadResult> UploadFileAsync(
             Stream fileStream,
             string fileName,
             string contentType,
             string folder,
             CancellationToken cancellationToken = default)
         {
-            var targetFolder = BuildFolderPath(folder);
-            var uploadParams = new RawUploadParams
-            {
-                File = new FileDescription(fileName, fileStream),
-                Folder = targetFolder,
-                UseFilename = false,
-                UniqueFilename = true,
-                Overwrite = false
-            };
-
-            var result = await _cloudinary.UploadAsync(uploadParams, "raw", cancellationToken);
-            if (result.Error is not null)
-            {
-                _logger.LogError("Cloudinary file upload failed: {Message}", result.Error.Message);
-                throw new AppException($"File upload failed: {result.Error.Message}", 502);
-            }
-
-            return new MediaUploadResult
-            {
-                Url = result.SecureUrl?.ToString() ?? result.Url?.ToString() ?? string.Empty,
-                PublicId = result.PublicId ?? string.Empty,
-                Width = null,
-                Height = null,
-                Format = result.Format ?? Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant(),
-                Bytes = result.Bytes,
-                MediaType = "file"
-            };
+            return UploadCoreAsync(
+                fileStream,
+                fileName,
+                contentType,
+                folder,
+                resourceType: "raw",
+                mediaType: "file",
+                cancellationToken);
         }
 
         /// <inheritdoc />
@@ -118,16 +80,102 @@ namespace BoxChatter.Infrastructure.Services
                 return;
             }
 
-            var deleteParams = new DeletionParams(publicId);
-            var result = await _cloudinary.DestroyAsync(deleteParams);
-
-            if (result.Error is not null)
+            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+            var parameters = new SortedDictionary<string, string>(StringComparer.Ordinal)
             {
+                ["public_id"] = publicId,
+                ["timestamp"] = timestamp
+            };
+
+            var signature = ComputeSignature(parameters, _settings.ApiSecret);
+
+            using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["public_id"] = publicId,
+                ["timestamp"] = timestamp,
+                ["api_key"] = _settings.ApiKey,
+                ["signature"] = signature
+            });
+
+            using var response = await _httpClient.PostAsync("image/destroy", content, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
                 _logger.LogWarning(
-                    "Cloudinary deletion failed for PublicId {PublicId}: {Message}",
+                    "Cloudinary deletion failed for PublicId {PublicId} ({StatusCode}): {Body}",
                     publicId,
-                    result.Error.Message);
+                    (int)response.StatusCode,
+                    body);
             }
+        }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            _httpClient.Dispose();
+        }
+
+        private async Task<MediaUploadResult> UploadCoreAsync(
+            Stream fileStream,
+            string fileName,
+            string contentType,
+            string folder,
+            string resourceType,
+            string mediaType,
+            CancellationToken cancellationToken)
+        {
+            if (fileStream.CanSeek)
+            {
+                fileStream.Position = 0;
+            }
+
+            var targetFolder = BuildFolderPath(folder);
+            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+            var parameters = new SortedDictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["folder"] = targetFolder,
+                ["timestamp"] = timestamp,
+                ["unique_filename"] = "true",
+                ["use_filename"] = "false"
+            };
+
+            var signature = ComputeSignature(parameters, _settings.ApiSecret);
+
+            using var form = new MultipartFormDataContent();
+            form.Add(new StringContent(_settings.ApiKey), "api_key");
+            form.Add(new StringContent(timestamp), "timestamp");
+            form.Add(new StringContent(targetFolder), "folder");
+            form.Add(new StringContent("true"), "unique_filename");
+            form.Add(new StringContent("false"), "use_filename");
+            form.Add(new StringContent(signature), "signature");
+
+            using var streamContent = new StreamContent(fileStream);
+            streamContent.Headers.ContentType = new MediaTypeHeaderValue(
+                string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType);
+            form.Add(streamContent, "file", fileName);
+
+            using var response = await _httpClient.PostAsync($"{resourceType}/upload", form, cancellationToken);
+            var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Cloudinary {ResourceType} upload failed ({StatusCode}): {Body}", resourceType, (int)response.StatusCode, responseBody);
+                throw new AppException("Media upload to cloud storage failed.", 502);
+            }
+
+            using var doc = JsonDocument.Parse(responseBody);
+            var root = doc.RootElement;
+
+            return new MediaUploadResult
+            {
+                Url = GetOptionalString(root, "secure_url") ?? GetOptionalString(root, "url") ?? string.Empty,
+                PublicId = GetOptionalString(root, "public_id") ?? string.Empty,
+                Width = mediaType == "image" ? GetOptionalInt(root, "width") : null,
+                Height = mediaType == "image" ? GetOptionalInt(root, "height") : null,
+                Format = GetOptionalString(root, "format") ?? Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant(),
+                Bytes = GetOptionalLong(root, "bytes"),
+                MediaType = mediaType
+            };
         }
 
         private string BuildFolderPath(string folder)
@@ -137,6 +185,34 @@ namespace BoxChatter.Infrastructure.Services
                 : _settings.FolderPrefix.Trim('/');
             var safeFolder = folder.Trim('/');
             return $"{prefix}/{safeFolder}";
+        }
+
+        private static string ComputeSignature(SortedDictionary<string, string> parameters, string apiSecret)
+        {
+            var payload = string.Join("&", parameters.Select(kvp => $"{kvp.Key}={kvp.Value}")) + apiSecret;
+            var hash = SHA1.HashData(Encoding.UTF8.GetBytes(payload));
+            return Convert.ToHexString(hash).ToLowerInvariant();
+        }
+
+        private static string? GetOptionalString(JsonElement root, string propertyName)
+        {
+            return root.TryGetProperty(propertyName, out var prop) && prop.ValueKind == JsonValueKind.String
+                ? prop.GetString()
+                : null;
+        }
+
+        private static int? GetOptionalInt(JsonElement root, string propertyName)
+        {
+            return root.TryGetProperty(propertyName, out var prop) && prop.TryGetInt32(out var value) && value > 0
+                ? value
+                : null;
+        }
+
+        private static long GetOptionalLong(JsonElement root, string propertyName)
+        {
+            return root.TryGetProperty(propertyName, out var prop) && prop.TryGetInt64(out var value)
+                ? value
+                : 0;
         }
     }
 }

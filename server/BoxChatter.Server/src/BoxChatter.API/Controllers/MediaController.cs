@@ -1,3 +1,4 @@
+using BoxChatter.API.Extensions;
 using BoxChatter.Application.Helpers;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Application.Models.Responses;
@@ -58,17 +59,20 @@ namespace BoxChatter.API.Controllers
                 file.Length,
                 category);
 
+            var currentUserId = User.GetCurrentUserId();
+            var scopedFolder = $"{validated.Folder}/{currentUserId:N}";
+
             var uploadResult = validated.IsImage
                 ? await _fileStorageService.UploadImageAsync(
                     stream,
                     file.FileName,
-                    validated.Folder,
+                    scopedFolder,
                     cancellationToken)
                 : await _fileStorageService.UploadFileAsync(
                     stream,
                     file.FileName,
                     file.ContentType ?? "application/octet-stream",
-                    validated.Folder,
+                    scopedFolder,
                     cancellationToken);
 
             var resolvedUrl = ResolvePublicUrl(uploadResult.Url);

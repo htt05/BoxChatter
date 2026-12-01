@@ -7,10 +7,11 @@ import { useUserFriends } from '@/features/profile/hooks/useProfile';
 
 interface ProfileFriendsGridProps {
   userId: string;
+  enabled?: boolean;
 }
 
-export function ProfileFriendsGrid({ userId }: ProfileFriendsGridProps) {
-  const { data: friends = [], isLoading } = useUserFriends(userId);
+export function ProfileFriendsGrid({ userId, enabled = true }: ProfileFriendsGridProps) {
+  const { data: friends = [], isLoading } = useUserFriends(userId, enabled);
   const navigate = useNavigate();
 
   if (isLoading) {

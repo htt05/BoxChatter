@@ -60,7 +60,7 @@ export function ProfilePage() {
       />
 
       {profile.relationshipStatus !== 'BlockedByMe' && (
-        <Tabs value={activeTab} onChange={setActiveTab} variant="outline">
+        <Tabs value={activeTab} onChange={setActiveTab} variant="outline" keepMounted={false}>
           <Card p="xs" mb="sm">
             <Tabs.List>
               <Tabs.Tab value="posts" leftSection={<FileText size={16} />}>
@@ -86,7 +86,10 @@ export function ProfilePage() {
           </Tabs.Panel>
 
           <Tabs.Panel value="friends">
-            <ProfileFriendsGrid userId={profile.id} />
+            <ProfileFriendsGrid
+              userId={profile.id}
+              enabled={activeTab === 'friends'}
+            />
           </Tabs.Panel>
         </Tabs>
       )}
