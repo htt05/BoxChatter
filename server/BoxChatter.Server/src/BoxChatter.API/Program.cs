@@ -1,3 +1,4 @@
+using BoxChatter.API.BackgroundServices;
 using BoxChatter.API.Extensions;
 using BoxChatter.API.Middleware;
 using BoxChatter.Application.Extensions;
@@ -32,6 +33,7 @@ namespace BoxChatter.API
             builder.Services.AddCorsPolicy(builder.Configuration);
             builder.Services.AddJwtAuthentication(builder.Configuration);
             builder.Services.AddRateLimitingPolicies();
+            builder.Services.AddHostedService<RefreshTokenCleanupService>();
             builder.Services.AddControllers();
             builder.Services.AddSwaggerDocumentation();
 

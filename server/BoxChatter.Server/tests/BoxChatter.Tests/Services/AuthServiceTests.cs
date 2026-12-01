@@ -289,7 +289,8 @@ namespace BoxChatter.Tests.Services
                 UserId = user.Id,
                 User = user,
                 TokenHash = "old-hash",
-                ExpiresAt = DateTime.UtcNow.AddDays(5),
+                CreatedAt = DateTime.UtcNow.AddDays(-4),
+                ExpiresAt = DateTime.UtcNow.AddDays(3),
                 RevokedAt = null
             };
 
@@ -320,6 +321,51 @@ namespace BoxChatter.Tests.Services
                     It.IsAny<CancellationToken>()),
                 Times.Once);
             _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task RefreshTokenAsync_WhenWithinHalfLifetime_DoesNotRotateRefreshToken()
+        {
+            // Arrange
+            var user = new User
+            {
+                Id = Guid.NewGuid(),
+                Username = "alice",
+                Email = "alice@example.com",
+                FullName = "Alice"
+            };
+
+            var existingToken = new RefreshToken
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                User = user,
+                TokenHash = "active-hash",
+                CreatedAt = DateTime.UtcNow.AddDays(-1),
+                ExpiresAt = DateTime.UtcNow.AddDays(6),
+                RevokedAt = null
+            };
+
+            _tokenServiceMock.Setup(t => t.HashToken("active-raw")).Returns("active-hash");
+            _refreshTokenRepositoryMock
+                .Setup(r => r.GetByTokenHashAsync("active-hash", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(existingToken);
+            _tokenServiceMock
+                .Setup(t => t.GenerateAccessToken(user))
+                .Returns(("new-access-token", DateTime.UtcNow.AddMinutes(15)));
+
+            // Act
+            var (response, newRawRefreshToken) = await _sut.RefreshTokenAsync("active-raw", "127.0.0.1");
+
+            // Assert
+            response.AccessToken.Should().Be("new-access-token");
+            newRawRefreshToken.Should().BeNull();
+            existingToken.RevokedAt.Should().BeNull();
+            _refreshTokenRepositoryMock.Verify(r => r.Update(It.IsAny<RefreshToken>()), Times.Never);
+            _refreshTokenRepositoryMock.Verify(
+                r => r.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+            _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

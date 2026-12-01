@@ -109,7 +109,7 @@ namespace BoxChatter.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<(AuthResponse Response, string RawRefreshToken)> RefreshTokenAsync(
+        public async Task<(AuthResponse Response, string? RawRefreshToken)> RefreshTokenAsync(
             string? rawRefreshToken,
             string? ipAddress,
             CancellationToken cancellationToken = default)
@@ -140,26 +140,33 @@ namespace BoxChatter.Application.Services
                 throw new AppException("Refresh token has expired.", 401);
             }
 
-            var newRawRefreshToken = _tokenService.GenerateRefreshToken();
-            var newTokenHash = _tokenService.HashToken(newRawRefreshToken);
             var now = DateTime.UtcNow;
+            var totalLifetime = TimeSpan.FromDays(_jwtSettings.RefreshTokenExpirationDays);
+            var elapsed = now - existingToken.CreatedAt;
 
-            existingToken.RevokedAt = now;
-            existingToken.ReplacedByTokenHash = newTokenHash;
-            _refreshTokenRepository.Update(existingToken);
-
-            var replacementToken = new RefreshToken
+            string? newRawRefreshToken = null;
+            if (elapsed >= totalLifetime / 2)
             {
-                Id = UuidGenerator.NewUuidV7(),
-                UserId = existingToken.UserId,
-                TokenHash = newTokenHash,
-                ExpiresAt = now.AddDays(_jwtSettings.RefreshTokenExpirationDays),
-                CreatedByIp = ipAddress,
-                CreatedAt = now
-            };
+                newRawRefreshToken = _tokenService.GenerateRefreshToken();
+                var newTokenHash = _tokenService.HashToken(newRawRefreshToken);
 
-            await _refreshTokenRepository.AddAsync(replacementToken, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                existingToken.RevokedAt = now;
+                existingToken.ReplacedByTokenHash = newTokenHash;
+                _refreshTokenRepository.Update(existingToken);
+
+                var replacementToken = new RefreshToken
+                {
+                    Id = UuidGenerator.NewUuidV7(),
+                    UserId = existingToken.UserId,
+                    TokenHash = newTokenHash,
+                    ExpiresAt = now.AddDays(_jwtSettings.RefreshTokenExpirationDays),
+                    CreatedByIp = ipAddress,
+                    CreatedAt = now
+                };
+
+                await _refreshTokenRepository.AddAsync(replacementToken, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
 
             var (accessToken, expiresAt) = _tokenService.GenerateAccessToken(existingToken.User);
             var response = new AuthResponse

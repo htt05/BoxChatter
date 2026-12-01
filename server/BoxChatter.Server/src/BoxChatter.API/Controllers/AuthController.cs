@@ -130,7 +130,11 @@ namespace BoxChatter.API.Controllers
                 ipAddress,
                 cancellationToken);
 
-            SetRefreshTokenCookie(newRawRefreshToken);
+            if (!string.IsNullOrEmpty(newRawRefreshToken))
+            {
+                SetRefreshTokenCookie(newRawRefreshToken);
+            }
+
             return Ok(response);
         }
 

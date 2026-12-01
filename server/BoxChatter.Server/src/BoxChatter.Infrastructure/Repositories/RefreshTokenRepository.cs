@@ -45,5 +45,16 @@ namespace BoxChatter.Infrastructure.Repositories
                 token.RevokedAt = now;
             }
         }
+
+        /// <inheritdoc />
+        public async Task<int> DeleteExpiredOrOldRevokedTokensAsync(
+            DateTime cutoffUtc,
+            CancellationToken cancellationToken = default)
+        {
+            return await DbSet
+                .IgnoreQueryFilters()
+                .Where(rt => rt.ExpiresAt < cutoffUtc || (rt.RevokedAt != null && rt.RevokedAt < cutoffUtc))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
     }
 }
