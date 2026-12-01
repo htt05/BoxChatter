@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -158,10 +159,12 @@ export function useDeletePost() {
 
 export function useTogglePostLike() {
   const queryClient = useQueryClient();
+  const requestSeqRef = useRef(0);
 
   return useMutation({
     mutationFn: (postId: string) => postApi.toggleLike(postId),
     onMutate: async (postId) => {
+      const requestSeq = ++requestSeqRef.current;
       await queryClient.cancelQueries({ queryKey: postQueryKeys.all });
 
       const previousSnapshots = queryClient.getQueriesData<PostInfiniteData>({
@@ -177,9 +180,13 @@ export function useTogglePostLike() {
         };
       });
 
-      return { previousSnapshots };
+      return { previousSnapshots, requestSeq };
     },
-    onSuccess: (serverResult, postId) => {
+    onSuccess: (serverResult, postId, context) => {
+      if (context && context.requestSeq !== requestSeqRef.current) {
+        return;
+      }
+
       updatePostInAllCaches(queryClient, postId, (post) => ({
         ...post,
         isLiked: serverResult.isLiked,
@@ -187,6 +194,10 @@ export function useTogglePostLike() {
       }));
     },
     onError: (error, _postId, context) => {
+      if (context && context.requestSeq !== requestSeqRef.current) {
+        return;
+      }
+
       if (context?.previousSnapshots) {
         for (const [queryKey, data] of context.previousSnapshots) {
           queryClient.setQueryData(queryKey, data);

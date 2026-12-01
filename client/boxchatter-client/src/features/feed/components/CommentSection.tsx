@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActionIcon, Button, Group, Loader, Stack, Text, TextInput } from '@mantine/core';
-import { useForm, zodResolver } from '@mantine/form';
+import { useForm } from '@mantine/form';
+import { zodResolver } from 'mantine-form-zod-resolver';
 import { Send, X } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useCreateComment, usePostComments } from '@/features/feed/hooks/useComments';
@@ -69,6 +70,8 @@ export function CommentSection({ postId, postAuthorId }: CommentSectionProps) {
             <Group gap="xs" align="flex-start">
               <UserAvatar src={user.avatarUrl} name={user.fullName} size={32} />
               <TextInput
+                id={`comment-input-${postId}`}
+                name="commentContent"
                 style={{ flex: 1 }}
                 placeholder={
                   replyTarget

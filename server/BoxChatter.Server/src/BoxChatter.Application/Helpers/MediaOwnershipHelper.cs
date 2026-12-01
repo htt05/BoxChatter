@@ -47,5 +47,46 @@ namespace BoxChatter.Application.Helpers
                 throw new AppException("You do not have permission to reference this media asset.", 403);
             }
         }
+
+        /// <summary>
+        /// Strictly validates a newly attached post media asset by requiring a user-scoped
+        /// <paramref name="publicId"/> and an HTTP/HTTPS <paramref name="url"/> pointing to allowed storage.
+        /// </summary>
+        /// <param name="publicId">The storage asset public identifier.</param>
+        /// <param name="url">The media asset URL.</param>
+        /// <param name="currentUserId">The authenticated user identifier.</param>
+        /// <exception cref="AppException">
+        /// Thrown with status 400 if <paramref name="publicId"/> or <paramref name="url"/> is invalid,
+        /// or 403 if the asset does not belong to <paramref name="currentUserId"/> or an allowed storage origin.
+        /// </exception>
+        public static void ValidatePostMediaAsset(string? publicId, string? url, Guid currentUserId)
+        {
+            if (string.IsNullOrWhiteSpace(publicId))
+            {
+                throw new AppException("Media PublicId is required.", 400);
+            }
+
+            if (!IsAssetOwnedByUser(publicId, currentUserId))
+            {
+                throw new AppException("You do not have permission to reference this media asset.", 403);
+            }
+
+            if (string.IsNullOrWhiteSpace(url)
+                || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new AppException("Media URL must be a valid HTTP or HTTPS URL.", 400);
+            }
+
+            var isAllowedLocalStorage = uri.AbsolutePath.StartsWith("/uploads/posts/", StringComparison.OrdinalIgnoreCase);
+            var isAllowedCloudinary = uri.Host.Equals("res.cloudinary.com", StringComparison.OrdinalIgnoreCase)
+                || uri.Host.EndsWith(".res.cloudinary.com", StringComparison.OrdinalIgnoreCase);
+
+            if ((!isAllowedLocalStorage && !isAllowedCloudinary)
+                || !uri.AbsolutePath.Contains($"/{currentUserId:N}/", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new AppException("You do not have permission to reference this media URL.", 403);
+            }
+        }
     }
 }

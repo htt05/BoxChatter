@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { ActionIcon, Button, Group, Menu, Stack, Text, TextInput } from '@mantine/core';
-import { useForm, zodResolver } from '@mantine/form';
+import { useForm } from '@mantine/form';
+import { useDisclosure } from '@mantine/hooks';
+import { zodResolver } from 'mantine-form-zod-resolver';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useCommentReplies, useDeleteComment, useUpdateComment } from '@/features/feed/hooks/useComments';
 import { commentFormSchema, type CommentFormValues } from '@/features/feed/schemas/postSchemas';
@@ -31,6 +34,7 @@ export function CommentItem({
 
   const [isEditing, setIsEditing] = useState(false);
   const [showAllReplies, setShowAllReplies] = useState(false);
+  const [deleteOpened, { open: openDelete, close: closeDelete }] = useDisclosure(false);
 
   const updateMutation = useUpdateComment(postId);
   const deleteMutation = useDeleteComment(postId);
@@ -58,9 +62,16 @@ export function CommentItem({
     );
   });
 
-  const handleDelete = () => {
+  const handleConfirmDelete = () => {
     const deletedCount = isReply ? 1 : 1 + comment.repliesCount;
-    deleteMutation.mutate({ commentId: comment.id, deletedCount });
+    deleteMutation.mutate(
+      {
+        commentId: comment.id,
+        parentCommentId: comment.parentCommentId,
+        deletedCount,
+      },
+      { onSuccess: () => closeDelete() }
+    );
   };
 
   return (
@@ -108,7 +119,7 @@ export function CommentItem({
                       <Menu.Item
                         color="red"
                         leftSection={<Trash2 size={13} />}
-                        onClick={handleDelete}
+                        onClick={openDelete}
                       >
                         Xóa
                       </Menu.Item>
@@ -121,7 +132,12 @@ export function CommentItem({
             {isEditing ? (
               <form onSubmit={handleSaveEdit}>
                 <Stack gap={6} mt={4}>
-                  <TextInput size="xs" {...editForm.getInputProps('content')} />
+                  <TextInput
+                    id={`comment-edit-${comment.id}`}
+                    name="commentEditContent"
+                    size="xs"
+                    {...editForm.getInputProps('content')}
+                  />
                   <Group gap="xs">
                     <Button type="submit" size="compact-xs" loading={updateMutation.isPending}>
                       Lưu
@@ -203,6 +219,21 @@ export function CommentItem({
           )}
         </Stack>
       )}
+
+      <ConfirmModal
+        opened={deleteOpened}
+        onClose={closeDelete}
+        title="Xóa bình luận"
+        message={
+          !isReply && comment.repliesCount > 0
+            ? `Bạn có chắc chắn muốn xóa bình luận này? Toàn bộ ${comment.repliesCount} phản hồi bên dưới cũng sẽ bị xóa.`
+            : 'Bạn có chắc chắn muốn xóa bình luận này?'
+        }
+        confirmLabel="Xóa"
+        confirmColor="red"
+        loading={deleteMutation.isPending}
+        onConfirm={handleConfirmDelete}
+      />
     </Stack>
   );
 }

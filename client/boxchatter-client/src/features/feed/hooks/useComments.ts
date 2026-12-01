@@ -92,10 +92,20 @@ export function useDeleteComment(postId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ commentId }: { commentId: string; deletedCount?: number }) =>
-      commentApi.deleteComment(commentId),
+    mutationFn: ({
+      commentId,
+    }: {
+      commentId: string;
+      parentCommentId?: string | null;
+      deletedCount?: number;
+    }) => commentApi.deleteComment(commentId),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: commentQueryKeys.byPost(postId) });
+      if (variables.parentCommentId) {
+        void queryClient.invalidateQueries({
+          queryKey: commentQueryKeys.replies(postId, variables.parentCommentId),
+        });
+      }
 
       const decrement = variables.deletedCount ?? 1;
       updatePostInAllCaches(queryClient, postId, (post) => ({

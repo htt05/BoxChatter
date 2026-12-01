@@ -139,7 +139,7 @@ namespace BoxChatter.Application.Services
 
             foreach (var item in mediaItems)
             {
-                MediaOwnershipHelper.ValidateMediaOwnership(item.PublicId?.Trim(), null, currentUserId);
+                MediaOwnershipHelper.ValidatePostMediaAsset(item.PublicId?.Trim(), item.Url?.Trim(), currentUserId);
             }
 
             var postId = UuidGenerator.NewUuidV7();
@@ -225,7 +225,8 @@ namespace BoxChatter.Application.Services
                 }
                 else
                 {
-                    MediaOwnershipHelper.ValidateMediaOwnership(normalizedPublicId, null, currentUserId);
+                    var normalizedUrl = item.Url?.Trim() ?? string.Empty;
+                    MediaOwnershipHelper.ValidatePostMediaAsset(normalizedPublicId, normalizedUrl, currentUserId);
                     if (!string.IsNullOrWhiteSpace(normalizedPublicId))
                     {
                         newPublicIds.Add(normalizedPublicId);
@@ -235,7 +236,7 @@ namespace BoxChatter.Application.Services
                     {
                         Id = UuidGenerator.NewUuidV7(),
                         PostId = post.Id,
-                        Url = item.Url.Trim(),
+                        Url = normalizedUrl,
                         PublicId = normalizedPublicId,
                         MediaType = item.MediaType,
                         Width = item.Width,

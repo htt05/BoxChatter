@@ -1,5 +1,16 @@
+function parseUtcDate(isoDate: string): Date {
+  const trimmed = isoDate.trim();
+  if (!trimmed) {
+    return new Date(NaN);
+  }
+
+  // Normalize SQL Server datetime2 ISO strings without timezone offset as UTC
+  const hasTimezone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed);
+  return new Date(hasTimezone ? trimmed : `${trimmed}Z`);
+}
+
 export function formatRelativeTime(isoDate: string): string {
-  const date = new Date(isoDate);
+  const date = parseUtcDate(isoDate);
   if (Number.isNaN(date.getTime())) {
     return '';
   }
@@ -33,7 +44,7 @@ export function formatRelativeTime(isoDate: string): string {
 }
 
 export function formatFullDateTime(isoDate: string): string {
-  const date = new Date(isoDate);
+  const date = parseUtcDate(isoDate);
   if (Number.isNaN(date.getTime())) {
     return '';
   }

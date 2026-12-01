@@ -89,5 +89,58 @@ namespace BoxChatter.Tests.Validators
             emptyResult.IsValid.Should().BeFalse();
             longResult.IsValid.Should().BeFalse();
         }
+
+        [Theory]
+        [InlineData("javascript:alert(1)")]
+        [InlineData("data:image/png;base64,iVBOR")]
+        [InlineData("/uploads/posts/relative.jpg")]
+        public async Task CreatePost_InvalidMediaUrlScheme_ShouldFailValidation(string invalidUrl)
+        {
+            // Arrange
+            var request = new CreatePostRequest
+            {
+                Privacy = PostPrivacy.Public,
+                MediaItems = new List<PostMediaItemRequest>
+                {
+                    new()
+                    {
+                        Url = invalidUrl,
+                        PublicId = "local:posts/abc/1.jpg",
+                        SortOrder = 0
+                    }
+                }
+            };
+
+            // Act
+            var result = await _createPostValidator.ValidateAsync(request);
+
+            // Assert
+            result.IsValid.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task CreatePost_MissingPublicId_ShouldFailValidation()
+        {
+            // Arrange
+            var request = new CreatePostRequest
+            {
+                Privacy = PostPrivacy.Public,
+                MediaItems = new List<PostMediaItemRequest>
+                {
+                    new()
+                    {
+                        Url = "https://res.cloudinary.com/demo/image/upload/boxchatter/posts/abc/1.jpg",
+                        PublicId = null,
+                        SortOrder = 0
+                    }
+                }
+            };
+
+            // Act
+            var result = await _createPostValidator.ValidateAsync(request);
+
+            // Assert
+            result.IsValid.Should().BeFalse();
+        }
     }
 }

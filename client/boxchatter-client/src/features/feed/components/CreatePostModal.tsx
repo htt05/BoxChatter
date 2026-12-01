@@ -86,7 +86,7 @@ function CreatePostModalBody({
     validate: zodResolver(postFormSchema),
   });
 
-  const remainingSlots = MAX_POST_IMAGES - mediaItems.length;
+  const remainingSlots = Math.max(0, MAX_POST_IMAGES - mediaItems.length - uploadingCount);
 
   const handleDropFiles = async (files: File[]) => {
     if (remainingSlots <= 0 || files.length > remainingSlots) {
@@ -101,27 +101,46 @@ function CreatePostModalBody({
     setUploadingCount((c) => c + files.length);
 
     try {
-      const uploaded = await Promise.all(
+      const results = await Promise.allSettled(
         files.map((file) => mediaApi.upload(file, 'post'))
       );
 
-      setMediaItems((prev) => [
-        ...prev,
-        ...uploaded.map((res, idx) => ({
-          url: res.url,
-          publicId: res.publicId,
-          mediaType: 'Image' as const,
-          width: res.width ?? null,
-          height: res.height ?? null,
-          sortOrder: prev.length + idx,
-        })),
-      ]);
-    } catch (error) {
-      notifications.show({
-        title: 'Tải ảnh thất bại',
-        message: extractApiErrorMessage(error, 'Không thể tải ảnh lên. Vui lòng thử lại.'),
-        color: 'red',
-      });
+      const succeeded = results
+        .filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof mediaApi.upload>>> =>
+          r.status === 'fulfilled'
+        )
+        .map((r) => r.value);
+
+      const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+
+      if (succeeded.length > 0) {
+        setMediaItems((prev) => [
+          ...prev,
+          ...succeeded.map((res, idx) => ({
+            url: res.url,
+            publicId: res.publicId,
+            mediaType: 'Image' as const,
+            width: res.width ?? null,
+            height: res.height ?? null,
+            sortOrder: prev.length + idx,
+          })),
+        ]);
+      }
+
+      if (failed.length > 0) {
+        const firstReason = extractApiErrorMessage(
+          failed[0].reason,
+          'Một số ảnh không thể tải lên.'
+        );
+        notifications.show({
+          title:
+            succeeded.length > 0
+              ? `${failed.length}/${files.length} ảnh tải lên thất bại`
+              : 'Tải ảnh thất bại',
+          message: firstReason,
+          color: 'red',
+        });
+      }
     } finally {
       setUploadingCount((c) => Math.max(0, c - files.length));
     }
@@ -214,6 +233,8 @@ function CreatePostModalBody({
                   {user.fullName}
                 </Text>
                 <Select
+                  id="post-privacy"
+                  name="privacy"
                   size="xs"
                   w={150}
                   data={privacyOptions}
@@ -227,6 +248,8 @@ function CreatePostModalBody({
         )}
 
         <Textarea
+          id="post-content"
+          name="content"
           placeholder="Bạn đang nghĩ gì?"
           autosize
           minRows={3}
@@ -257,13 +280,14 @@ function CreatePostModalBody({
           </SimpleGrid>
         )}
 
-        {mediaItems.length < MAX_POST_IMAGES && (
+        {mediaItems.length + uploadingCount < MAX_POST_IMAGES && (
           <Dropzone
             onDrop={handleDropFiles}
             onReject={handleRejectFiles}
             accept={IMAGE_MIME_TYPE}
             maxSize={MAX_IMAGE_SIZE_BYTES}
-            maxFiles={remainingSlots}
+            maxFiles={Math.max(1, remainingSlots)}
+            disabled={remainingSlots <= 0}
             loading={uploadingCount > 0}
             multiple
           >

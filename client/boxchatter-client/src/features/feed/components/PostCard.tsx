@@ -183,7 +183,11 @@ export function PostCard({ post }: PostCardProps) {
                   fill={post.isLiked ? 'currentColor' : 'none'}
                 />
               }
-              onClick={() => toggleLikeMutation.mutate(post.id)}
+              onClick={() => {
+                if (!toggleLikeMutation.isPending) {
+                  toggleLikeMutation.mutate(post.id);
+                }
+              }}
             >
               Thích
             </Button>

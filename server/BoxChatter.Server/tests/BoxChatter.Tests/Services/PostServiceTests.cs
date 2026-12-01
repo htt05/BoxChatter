@@ -217,5 +217,93 @@ namespace BoxChatter.Tests.Services
             await act.Should().ThrowAsync<AppException>()
                 .Where(ex => ex.StatusCode == 404);
         }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public async Task CreatePostAsync_MissingMediaPublicId_ShouldThrow400AppException(string? publicId)
+        {
+            // Arrange
+            var userId = Guid.NewGuid();
+            var request = new CreatePostRequest
+            {
+                Privacy = PostPrivacy.Public,
+                MediaItems = new List<PostMediaItemRequest>
+                {
+                    new()
+                    {
+                        Url = $"http://localhost:5000/uploads/posts/{userId:N}/img.jpg",
+                        PublicId = publicId,
+                        SortOrder = 0
+                    }
+                }
+            };
+
+            // Act
+            var act = () => _sut.CreatePostAsync(userId, request);
+
+            // Assert
+            await act.Should().ThrowAsync<AppException>()
+                .Where(ex => ex.StatusCode == 400);
+        }
+
+        [Fact]
+        public async Task CreatePostAsync_UntrustedExternalMediaUrl_ShouldThrow403AppException()
+        {
+            // Arrange
+            var userId = Guid.NewGuid();
+            var request = new CreatePostRequest
+            {
+                Privacy = PostPrivacy.Public,
+                MediaItems = new List<PostMediaItemRequest>
+                {
+                    new()
+                    {
+                        Url = "https://evil.example.com/tracker.png",
+                        PublicId = $"local:posts/{userId:N}/img.png",
+                        SortOrder = 0
+                    }
+                }
+            };
+
+            // Act
+            var act = () => _sut.CreatePostAsync(userId, request);
+
+            // Assert
+            await act.Should().ThrowAsync<AppException>()
+                .Where(ex => ex.StatusCode == 403);
+        }
+
+        [Theory]
+        [InlineData(PostPrivacy.Friends)]
+        [InlineData(PostPrivacy.OnlyMe)]
+        public async Task GetPostByIdAsync_StrangerAccessingRestrictedPost_ShouldThrow403AppException(PostPrivacy privacy)
+        {
+            // Arrange
+            var strangerId = Guid.NewGuid();
+            var authorId = Guid.NewGuid();
+            var postId = Guid.NewGuid();
+
+            _postRepositoryMock
+                .Setup(r => r.GetPostResponseByIdAsync(postId, strangerId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new PostResponse
+                {
+                    Id = postId,
+                    Author = new PostAuthorResponse { Id = authorId },
+                    Privacy = privacy
+                });
+
+            _friendshipRepositoryMock
+                .Setup(r => r.GetBetweenUsersAsync(strangerId, authorId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Friendship?)null);
+
+            // Act
+            var act = () => _sut.GetPostByIdAsync(strangerId, postId);
+
+            // Assert
+            await act.Should().ThrowAsync<AppException>()
+                .Where(ex => ex.StatusCode == 403);
+        }
     }
 }
