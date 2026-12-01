@@ -40,6 +40,7 @@ namespace BoxChatter.Infrastructure.Extensions
             {
                 options.UseSqlServer(connectionString, sqlOptions =>
                 {
+                    sqlOptions.UseCompatibilityLevel(120);
                     sqlOptions.EnableRetryOnFailure(
                         maxRetryCount: 3,
                         maxRetryDelay: TimeSpan.FromSeconds(5),
@@ -51,6 +52,8 @@ namespace BoxChatter.Infrastructure.Extensions
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             services.AddScoped<IFriendshipRepository, FriendshipRepository>();
+            services.AddScoped<IPostRepository, PostRepository>();
+            services.AddScoped<ICommentRepository, CommentRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();

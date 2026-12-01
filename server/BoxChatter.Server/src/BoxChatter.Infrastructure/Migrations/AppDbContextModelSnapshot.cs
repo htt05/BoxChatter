@@ -22,6 +22,51 @@ namespace BoxChatter.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Comment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<Guid?>("ParentCommentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentCommentId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PostId", "IsDeleted", "CreatedAt", "Id")
+                        .HasDatabaseName("IX_Comments_PostId_IsDeleted_CreatedAt_Id");
+
+                    b.ToTable("Comments", (string)null);
+                });
+
             modelBuilder.Entity("BoxChatter.Domain.Entities.Friendship", b =>
                 {
                     b.Property<Guid>("Id")
@@ -32,6 +77,16 @@ namespace BoxChatter.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<Guid>("PairUser1Id")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("uniqueidentifier")
+                        .HasComputedColumnSql("CASE WHEN [RequesterId] < [AddresseeId] THEN [RequesterId] ELSE [AddresseeId] END", true);
+
+                    b.Property<Guid>("PairUser2Id")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("uniqueidentifier")
+                        .HasComputedColumnSql("CASE WHEN [RequesterId] < [AddresseeId] THEN [AddresseeId] ELSE [RequesterId] END", true);
 
                     b.Property<Guid>("RequesterId")
                         .HasColumnType("uniqueidentifier");
@@ -47,6 +102,10 @@ namespace BoxChatter.Infrastructure.Migrations
                     b.HasIndex("AddresseeId", "Status")
                         .HasDatabaseName("IX_Friendships_AddresseeId_Status");
 
+                    b.HasIndex("PairUser1Id", "PairUser2Id")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Friendships_UserPair_Unique");
+
                     b.HasIndex("RequesterId", "AddresseeId")
                         .IsUnique()
                         .HasDatabaseName("IX_Friendships_RequesterId_AddresseeId");
@@ -58,6 +117,104 @@ namespace BoxChatter.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_Friendships_NoSelfFriendship", "[RequesterId] <> [AddresseeId]");
                         });
+                });
+
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Post", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Privacy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted", "CreatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("IX_Posts_IsDeleted_CreatedAt_Id");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("IsDeleted", "CreatedAt", "Id"), new[] { "UserId", "Privacy" });
+
+                    b.HasIndex("UserId", "IsDeleted", "CreatedAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("IX_Posts_UserId_IsDeleted_CreatedAt");
+
+                    b.ToTable("Posts", (string)null);
+                });
+
+            modelBuilder.Entity("BoxChatter.Domain.Entities.PostLike", b =>
+                {
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("PostId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PostLikes", (string)null);
+                });
+
+            modelBuilder.Entity("BoxChatter.Domain.Entities.PostMedia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MediaType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostId", "SortOrder")
+                        .HasDatabaseName("IX_PostMedia_PostId_SortOrder");
+
+                    b.ToTable("PostMedia", (string)null);
                 });
 
             modelBuilder.Entity("BoxChatter.Domain.Entities.RefreshToken", b =>
@@ -179,6 +336,32 @@ namespace BoxChatter.Infrastructure.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Comment", b =>
+                {
+                    b.HasOne("BoxChatter.Domain.Entities.Comment", "ParentComment")
+                        .WithMany("Replies")
+                        .HasForeignKey("ParentCommentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BoxChatter.Domain.Entities.Post", "Post")
+                        .WithMany("Comments")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BoxChatter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ParentComment");
+
+                    b.Navigation("Post");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BoxChatter.Domain.Entities.Friendship", b =>
                 {
                     b.HasOne("BoxChatter.Domain.Entities.User", "Addressee")
@@ -198,6 +381,47 @@ namespace BoxChatter.Infrastructure.Migrations
                     b.Navigation("Requester");
                 });
 
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Post", b =>
+                {
+                    b.HasOne("BoxChatter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoxChatter.Domain.Entities.PostLike", b =>
+                {
+                    b.HasOne("BoxChatter.Domain.Entities.Post", "Post")
+                        .WithMany("Likes")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BoxChatter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Post");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoxChatter.Domain.Entities.PostMedia", b =>
+                {
+                    b.HasOne("BoxChatter.Domain.Entities.Post", "Post")
+                        .WithMany("MediaItems")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Post");
+                });
+
             modelBuilder.Entity("BoxChatter.Domain.Entities.RefreshToken", b =>
                 {
                     b.HasOne("BoxChatter.Domain.Entities.User", "User")
@@ -207,6 +431,20 @@ namespace BoxChatter.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Comment", b =>
+                {
+                    b.Navigation("Replies");
+                });
+
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Post", b =>
+                {
+                    b.Navigation("Comments");
+
+                    b.Navigation("Likes");
+
+                    b.Navigation("MediaItems");
                 });
 
             modelBuilder.Entity("BoxChatter.Domain.Entities.User", b =>

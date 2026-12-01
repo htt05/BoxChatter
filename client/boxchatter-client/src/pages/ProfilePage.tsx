@@ -4,6 +4,9 @@ import { useDisclosure } from '@mantine/hooks';
 import { FileText, UserX, Users } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { CreatePostBox } from '@/features/feed/components/CreatePostBox';
+import { PostFeedList } from '@/features/feed/components/PostFeedList';
+import { useUserPosts } from '@/features/feed/hooks/usePosts';
 import { EditProfileModal } from '@/features/profile/components/EditProfileModal';
 import { ImageLightboxModal } from '@/features/profile/components/ImageLightboxModal';
 import { ProfileFriendsGrid } from '@/features/profile/components/ProfileFriendsGrid';
@@ -21,6 +24,10 @@ export function ProfilePage() {
   const [editOpened, { open: openEdit, close: closeEdit }] = useDisclosure(false);
   const [lightbox, setLightbox] = useState<{ url: string; title: string } | null>(null);
   const [activeTab, setActiveTab] = useState<string | null>('posts');
+  const userPostsQuery = useUserPosts(
+    profile?.id ?? '',
+    Boolean(profile?.id) && profile?.relationshipStatus !== 'BlockedByMe' && activeTab === 'posts'
+  );
 
   if (isLoading) {
     return (
@@ -78,11 +85,23 @@ export function ProfilePage() {
           </Card>
 
           <Tabs.Panel value="posts">
-            <EmptyState
-              icon={<FileText size={24} />}
-              title="Bài viết trên tường cá nhân"
-              description="Tính năng đăng bài viết và News Feed sẽ được hoàn thiện trong Phase 3."
-            />
+            <Stack gap="md">
+              {profile.relationshipStatus === 'Self' && <CreatePostBox />}
+              <PostFeedList
+                query={userPostsQuery}
+                emptyState={
+                  <EmptyState
+                    icon={<FileText size={24} />}
+                    title="Chưa có bài viết nào"
+                    description={
+                      profile.relationshipStatus === 'Self'
+                        ? 'Hãy chia sẻ khoảnh khắc đầu tiên lên trang cá nhân của bạn!'
+                        : 'Người dùng này chưa có bài viết nào hiển thị với bạn.'
+                    }
+                  />
+                }
+              />
+            </Stack>
           </Tabs.Panel>
 
           <Tabs.Panel value="friends">

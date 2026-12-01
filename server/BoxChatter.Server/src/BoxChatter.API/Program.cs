@@ -34,7 +34,11 @@ namespace BoxChatter.API
             builder.Services.AddJwtAuthentication(builder.Configuration);
             builder.Services.AddRateLimitingPolicies();
             builder.Services.AddHostedService<RefreshTokenCleanupService>();
-            builder.Services.AddControllers();
+            builder.Services.AddControllers()
+                .AddJsonOptions(options =>
+                {
+                    options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+                });
             builder.Services.AddSwaggerDocumentation();
 
             var app = builder.Build();

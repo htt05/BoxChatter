@@ -8,9 +8,9 @@ namespace BoxChatter.Application.Helpers
     public static class MediaUploadValidator
     {
         /// <summary>
-        /// Maximum allowed size in bytes for image uploads (5 MB).
+        /// Maximum allowed size in bytes for image uploads (10 MB).
         /// </summary>
-        public const long MaxImageBytes = 5 * 1024 * 1024;
+        public const long MaxImageBytes = 10 * 1024 * 1024;
 
         /// <summary>
         /// Maximum allowed size in bytes for general chat attachments (10 MB).

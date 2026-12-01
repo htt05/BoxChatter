@@ -143,14 +143,14 @@ namespace BoxChatter.Application.Services
 
             var normalizedAvatarUrl = NormalizeOptionalValue(request.AvatarUrl);
             var requestedAvatarPublicId = NormalizeOptionalValue(request.AvatarPublicId);
-            ValidateMediaOwnership(requestedAvatarPublicId, user.AvatarPublicId, currentUserId);
+            MediaOwnershipHelper.ValidateMediaOwnership(requestedAvatarPublicId, user.AvatarPublicId, currentUserId);
             var normalizedAvatarPublicId = normalizedAvatarUrl is null
                 ? null
                 : requestedAvatarPublicId ?? user.AvatarPublicId;
 
             var normalizedCoverUrl = NormalizeOptionalValue(request.CoverUrl);
             var requestedCoverPublicId = NormalizeOptionalValue(request.CoverPublicId);
-            ValidateMediaOwnership(requestedCoverPublicId, user.CoverPublicId, currentUserId);
+            MediaOwnershipHelper.ValidateMediaOwnership(requestedCoverPublicId, user.CoverPublicId, currentUserId);
             var normalizedCoverPublicId = normalizedCoverUrl is null
                 ? null
                 : requestedCoverPublicId ?? user.CoverPublicId;
@@ -314,33 +314,6 @@ namespace BoxChatter.Application.Services
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
-        private static void ValidateMediaOwnership(
-            string? requestedPublicId,
-            string? currentPublicId,
-            Guid currentUserId)
-        {
-            if (requestedPublicId is null
-                || string.Equals(requestedPublicId, currentPublicId, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            if (!IsAssetOwnedByUser(requestedPublicId, currentUserId))
-            {
-                throw new AppException("You do not have permission to reference this media asset.", 403);
-            }
-        }
-
-        private static bool IsAssetOwnedByUser(string publicId, Guid userId)
-        {
-            if (publicId.Contains("..", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            return publicId.Contains($"/{userId:N}/", StringComparison.OrdinalIgnoreCase);
-        }
-
         private async Task TryDeleteReplacedAssetAsync(
             Guid currentUserId,
             string? oldPublicId,
@@ -349,7 +322,7 @@ namespace BoxChatter.Application.Services
         {
             if (string.IsNullOrWhiteSpace(oldPublicId)
                 || string.Equals(oldPublicId, newPublicId, StringComparison.Ordinal)
-                || !IsAssetOwnedByUser(oldPublicId, currentUserId))
+                || !MediaOwnershipHelper.IsAssetOwnedByUser(oldPublicId, currentUserId))
             {
                 return;
             }

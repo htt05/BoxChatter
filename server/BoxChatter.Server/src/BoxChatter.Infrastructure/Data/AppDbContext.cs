@@ -33,6 +33,26 @@ namespace BoxChatter.Infrastructure.Data
         public DbSet<Friendship> Friendships => Set<Friendship>();
 
         /// <summary>
+        /// Gets or sets the posts table.
+        /// </summary>
+        public DbSet<Post> Posts => Set<Post>();
+
+        /// <summary>
+        /// Gets or sets the post media table.
+        /// </summary>
+        public DbSet<PostMedia> PostMedia => Set<PostMedia>();
+
+        /// <summary>
+        /// Gets or sets the post likes table.
+        /// </summary>
+        public DbSet<PostLike> PostLikes => Set<PostLike>();
+
+        /// <summary>
+        /// Gets or sets the comments table.
+        /// </summary>
+        public DbSet<Comment> Comments => Set<Comment>();
+
+        /// <summary>
         /// Configures entity mappings by scanning the Infrastructure assembly for configurations.
         /// </summary>
         /// <param name="modelBuilder">The builder used to construct the EF Core model.</param>

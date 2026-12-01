@@ -52,7 +52,28 @@ namespace BoxChatter.Tests.Helpers
         }
 
         [Fact]
-        public void ValidateAndResolve_WhenImageExceeds5Mb_ThrowsBadRequestAppException()
+        public void ValidateAndResolve_WithPostImageBetween5MbAnd10Mb_ReturnsValidatedMetadata()
+        {
+            // Arrange
+            var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00 };
+            using var stream = new MemoryStream(pngBytes);
+            var eightMbSize = 8L * 1024 * 1024;
+
+            // Act
+            var result = MediaUploadValidator.ValidateAndResolve(
+                stream,
+                "post-photo.png",
+                eightMbSize,
+                "post");
+
+            // Assert
+            result.Folder.Should().Be("posts");
+            result.Extension.Should().Be(".png");
+            result.IsImage.Should().BeTrue();
+        }
+
+        [Fact]
+        public void ValidateAndResolve_WhenImageExceeds10Mb_ThrowsBadRequestAppException()
         {
             // Arrange
             var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
