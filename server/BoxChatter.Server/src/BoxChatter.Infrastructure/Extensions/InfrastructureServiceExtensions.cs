@@ -1,10 +1,14 @@
 using BoxChatter.Application.Interfaces;
+using BoxChatter.Application.Models.Settings;
 using BoxChatter.Infrastructure.Data;
 using BoxChatter.Infrastructure.Repositories;
 using BoxChatter.Infrastructure.Security;
+using BoxChatter.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace BoxChatter.Infrastructure.Extensions
 {
@@ -14,12 +18,16 @@ namespace BoxChatter.Infrastructure.Extensions
     public static class InfrastructureServiceExtensions
     {
         /// <summary>
-        /// Registers database context, repositories, unit of work, and security services.
+        /// Registers database context, repositories, unit of work, storage providers, and security services.
         /// </summary>
         /// <param name="services">The service collection to configure.</param>
         /// <param name="configuration">The application configuration containing connection strings.</param>
+        /// <param name="localUploadsRootPath">Optional absolute root path for local file storage fallback.</param>
         /// <returns>The updated <see cref="IServiceCollection"/> instance.</returns>
-        public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
+        public static IServiceCollection AddInfrastructureServices(
+            this IServiceCollection services,
+            IConfiguration configuration,
+            string? localUploadsRootPath = null)
         {
             var connectionString = configuration.GetConnectionString("DefaultConnection");
 
@@ -42,12 +50,39 @@ namespace BoxChatter.Infrastructure.Extensions
             services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+            services.AddScoped<IFriendshipRepository, FriendshipRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
             services.AddSingleton<ITokenService, JwtTokenService>();
 
+            var cloudinarySection = configuration.GetSection(CloudinarySettings.SectionName);
+            services.Configure<CloudinarySettings>(cloudinarySection);
+            var cloudinarySettings = cloudinarySection.Get<CloudinarySettings>();
+
+            if (cloudinarySettings?.IsConfigured == true)
+            {
+                services.AddSingleton<IFileStorageService, CloudinaryStorageService>();
+            }
+            else
+            {
+                RegisterLocalFileStorage(services, localUploadsRootPath);
+            }
+
             return services;
+        }
+
+        private static void RegisterLocalFileStorage(IServiceCollection services, string? localUploadsRootPath)
+        {
+            var uploadsPath = string.IsNullOrWhiteSpace(localUploadsRootPath)
+                ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads")
+                : localUploadsRootPath;
+
+            services.AddSingleton<IFileStorageService>(sp =>
+            {
+                var logger = sp.GetRequiredService<ILogger<LocalFileStorageService>>();
+                return new LocalFileStorageService(uploadsPath, logger);
+            });
         }
     }
 }

@@ -1,5 +1,8 @@
 using BoxChatter.Application.Interfaces;
+using BoxChatter.Domain.Exceptions;
 using BoxChatter.Infrastructure.Data;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace BoxChatter.Infrastructure.Repositories
 {
@@ -20,9 +23,21 @@ namespace BoxChatter.Infrastructure.Repositories
         }
 
         /// <inheritdoc />
-        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
-            return _dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                return await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+            {
+                throw new AppException("A conflicting record already exists.", 409);
+            }
+        }
+
+        private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+        {
+            return exception.InnerException is SqlException sqlEx && sqlEx.Number is 2601 or 2627;
         }
     }
 }

@@ -21,8 +21,13 @@ namespace BoxChatter.API
 
             builder.ConfigureSerilog();
 
+            var webRootPath = builder.Environment.WebRootPath
+                ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+            var localUploadsRoot = Path.Combine(webRootPath, "uploads");
+            Directory.CreateDirectory(localUploadsRoot);
+
             builder.Services.AddApplicationServices();
-            builder.Services.AddInfrastructureServices(builder.Configuration);
+            builder.Services.AddInfrastructureServices(builder.Configuration, localUploadsRoot);
             builder.Services.AddForwardedHeadersConfiguration(builder.Configuration);
             builder.Services.AddCorsPolicy(builder.Configuration);
             builder.Services.AddJwtAuthentication(builder.Configuration);
@@ -43,6 +48,7 @@ namespace BoxChatter.API
             }
 
             app.UseCors(CorsExtensions.DefaultCorsPolicyName);
+            app.UseStaticFiles();
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();

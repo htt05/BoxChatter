@@ -165,3 +165,10 @@ namespace BoxChatter.API.Controllers
 *   **Repository Pattern:** Use the Repository pattern for data access.
 *   **Generic Repository:** Implement `IGenericRepository<T>` / `GenericRepository<T>` for common CRUD operations, plus specialized repositories where needed.
 *   **Database Queries:** Avoid overly complex LINQ/SQL logic inside application services; encapsulate complex queries cleanly (or use Stored Procedures in SQL Server when queries become complex).
+
+## 10. Configuration Management (Centralized in `appsettings`)
+
+*   **Single Source of Truth:** Centralize all application configurations (connection strings, service/provider switches such as `Enabled`, URLs, limits, timeouts, CORS, JWT, and third-party integration settings) in `appsettings.json` / `appsettings.*.json` (and keep `appsettings.Example.json` / `appsettings.*.Example.json` synchronized).
+*   **Strongly-Typed Settings:** Bind every configuration section to a dedicated class under `Models/Settings/` using `IOptions<T>` / `builder.Configuration.GetSection(...)`.
+*   **No Scattered Config or Preprocessor Flags:** Never scatter hardcoded configuration values, magic toggles, or `#if` preprocessor directives across business logic or DI setup to enable/disable services or switch providers.
+*   **Environment Switching Without Code Changes:** Switching between Development fallbacks and Production providers (e.g. `LocalFileStorageService` vs. `CloudinaryStorageService`) must be controlled solely via `appsettings` (or environment variable / `dotnet user-secrets` overrides) without modifying C# source code.

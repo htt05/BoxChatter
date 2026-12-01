@@ -28,6 +28,11 @@ namespace BoxChatter.Infrastructure.Data
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
         /// <summary>
+        /// Gets or sets the friendships table.
+        /// </summary>
+        public DbSet<Friendship> Friendships => Set<Friendship>();
+
+        /// <summary>
         /// Configures entity mappings by scanning the Infrastructure assembly for configurations.
         /// </summary>
         /// <param name="modelBuilder">The builder used to construct the EF Core model.</param>

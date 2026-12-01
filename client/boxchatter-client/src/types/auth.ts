@@ -4,6 +4,7 @@ export interface UserSummary {
   email: string;
   fullName: string;
   avatarUrl?: string | null;
+  coverUrl?: string | null;
   bio?: string | null;
   isOnline: boolean;
   lastSeen?: string | null;

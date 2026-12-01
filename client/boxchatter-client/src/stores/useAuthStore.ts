@@ -6,6 +6,7 @@ interface AuthState {
   user: UserSummary | null;
   isInitialized: boolean;
   setAuth: (accessToken: string, user: UserSummary) => void;
+  updateUser: (partialUser: Partial<UserSummary>) => void;
   clearAuth: () => void;
   setInitialized: (isInitialized: boolean) => void;
 }
@@ -20,6 +21,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       user,
       isInitialized: true,
     }),
+  updateUser: (partialUser) =>
+    set((state) => ({
+      user: state.user ? { ...state.user, ...partialUser } : null,
+    })),
   clearAuth: () =>
     set({
       accessToken: null,

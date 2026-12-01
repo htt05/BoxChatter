@@ -1,5 +1,6 @@
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Domain.Entities;
+using BoxChatter.Domain.Enums;
 using BoxChatter.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +11,8 @@ namespace BoxChatter.Infrastructure.Repositories
     /// </summary>
     public class UserRepository : GenericRepository<User>, IUserRepository
     {
+        private readonly AppDbContext _appDbContext;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="UserRepository"/> class.
         /// </summary>
@@ -17,6 +20,7 @@ namespace BoxChatter.Infrastructure.Repositories
         public UserRepository(AppDbContext dbContext)
             : base(dbContext)
         {
+            _appDbContext = dbContext;
         }
 
         /// <inheritdoc />
@@ -40,6 +44,33 @@ namespace BoxChatter.Infrastructure.Repositories
             return await DbSet.AnyAsync(
                 u => u.Email == email || u.Username == username,
                 cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<User>> SearchUsersAsync(
+            Guid currentUserId,
+            string query,
+            int limit,
+            CancellationToken cancellationToken = default)
+        {
+            var escaped = query
+                .Replace("[", "[[]")
+                .Replace("%", "[%]")
+                .Replace("_", "[_]");
+            var likePattern = $"%{escaped}%";
+
+            return await DbSet
+                .AsNoTracking()
+                .Where(u => u.Id != currentUserId)
+                .Where(u => EF.Functions.Like(u.Username, likePattern) || EF.Functions.Like(u.FullName, likePattern))
+                .Where(u => !_appDbContext.Friendships.Any(f =>
+                    f.Status == FriendshipStatus.Blocked
+                    && ((f.RequesterId == currentUserId && f.AddresseeId == u.Id)
+                        || (f.RequesterId == u.Id && f.AddresseeId == currentUserId))))
+                .OrderBy(u => u.FullName)
+                .ThenBy(u => u.Username)
+                .Take(limit)
+                .ToListAsync(cancellationToken);
         }
     }
 }

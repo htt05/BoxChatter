@@ -31,5 +31,19 @@ namespace BoxChatter.Application.Interfaces
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         /// <returns><c>true</c> if either email or username exists; otherwise, <c>false</c>.</returns>
         Task<bool> ExistsByEmailOrUsernameAsync(string email, string username, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Searches active users by username or full name, excluding the viewer and any bidirectionally blocked users.
+        /// </summary>
+        /// <param name="currentUserId">The authenticated viewer's identifier.</param>
+        /// <param name="query">The trimmed search keyword.</param>
+        /// <param name="limit">The maximum number of matching users to return.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>A read-only list of matching users.</returns>
+        Task<IReadOnlyList<User>> SearchUsersAsync(
+            Guid currentUserId,
+            string query,
+            int limit,
+            CancellationToken cancellationToken = default);
     }
 }

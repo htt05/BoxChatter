@@ -31,9 +31,19 @@ namespace BoxChatter.Domain.Entities
         public string? AvatarUrl { get; set; }
 
         /// <summary>
+        /// Gets or sets the optional storage public ID for the user's avatar.
+        /// </summary>
+        public string? AvatarPublicId { get; set; }
+
+        /// <summary>
         /// Gets or sets the optional profile cover image URL.
         /// </summary>
         public string? CoverUrl { get; set; }
+
+        /// <summary>
+        /// Gets or sets the optional storage public ID for the user's cover image.
+        /// </summary>
+        public string? CoverPublicId { get; set; }
 
         /// <summary>
         /// Gets or sets the optional user biography.
@@ -64,5 +74,15 @@ namespace BoxChatter.Domain.Entities
         /// Gets or sets the collection of refresh tokens issued to this user.
         /// </summary>
         public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
+
+        /// <summary>
+        /// Gets or sets the collection of friendship records initiated by this user.
+        /// </summary>
+        public ICollection<Friendship> SentFriendRequests { get; set; } = new List<Friendship>();
+
+        /// <summary>
+        /// Gets or sets the collection of friendship records addressed to this user.
+        /// </summary>
+        public ICollection<Friendship> ReceivedFriendRequests { get; set; } = new List<Friendship>();
     }
 }

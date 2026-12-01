@@ -22,6 +22,44 @@ namespace BoxChatter.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Friendship", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AddresseeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddresseeId", "Status")
+                        .HasDatabaseName("IX_Friendships_AddresseeId_Status");
+
+                    b.HasIndex("RequesterId", "AddresseeId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Friendships_RequesterId_AddresseeId");
+
+                    b.HasIndex("RequesterId", "Status")
+                        .HasDatabaseName("IX_Friendships_RequesterId_Status");
+
+                    b.ToTable("Friendships", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Friendships_NoSelfFriendship", "[RequesterId] <> [AddresseeId]");
+                        });
+                });
+
             modelBuilder.Entity("BoxChatter.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -69,6 +107,10 @@ namespace BoxChatter.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AvatarPublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<string>("AvatarUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -76,6 +118,10 @@ namespace BoxChatter.Infrastructure.Migrations
                     b.Property<string>("Bio")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CoverPublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<string>("CoverUrl")
                         .HasMaxLength(500)
@@ -133,6 +179,25 @@ namespace BoxChatter.Infrastructure.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Friendship", b =>
+                {
+                    b.HasOne("BoxChatter.Domain.Entities.User", "Addressee")
+                        .WithMany("ReceivedFriendRequests")
+                        .HasForeignKey("AddresseeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BoxChatter.Domain.Entities.User", "Requester")
+                        .WithMany("SentFriendRequests")
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Addressee");
+
+                    b.Navigation("Requester");
+                });
+
             modelBuilder.Entity("BoxChatter.Domain.Entities.RefreshToken", b =>
                 {
                     b.HasOne("BoxChatter.Domain.Entities.User", "User")
@@ -146,7 +211,11 @@ namespace BoxChatter.Infrastructure.Migrations
 
             modelBuilder.Entity("BoxChatter.Domain.Entities.User", b =>
                 {
+                    b.Navigation("ReceivedFriendRequests");
+
                     b.Navigation("RefreshTokens");
+
+                    b.Navigation("SentFriendRequests");
                 });
 #pragma warning restore 612, 618
         }

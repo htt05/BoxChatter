@@ -25,6 +25,8 @@ namespace BoxChatter.Application.Extensions
             TypeAdapterConfig.GlobalSettings.Scan(assembly);
 
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IUserService, UserService>();
+            services.AddScoped<IFriendService, FriendService>();
 
             return services;
         }
