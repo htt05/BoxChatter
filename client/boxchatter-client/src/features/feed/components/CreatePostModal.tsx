@@ -13,8 +13,9 @@ import {
   Text,
   Textarea,
 } from '@mantine/core';
-import { Dropzone, IMAGE_MIME_TYPE } from '@mantine/dropzone';
-import { useForm, zodResolver } from '@mantine/form';
+import { Dropzone, type FileRejection, IMAGE_MIME_TYPE } from '@mantine/dropzone';
+import { useForm } from '@mantine/form';
+import { zodResolver } from 'mantine-form-zod-resolver';
 import { notifications } from '@mantine/notifications';
 import { Globe, ImagePlus, Lock, Upload, Users, X } from 'lucide-react';
 import { mediaApi } from '@/api/mediaApi';
@@ -26,6 +27,7 @@ import type { PostItem, PostMediaItemRequest, PostPrivacy } from '@/types/post';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 
 const MAX_POST_IMAGES = 10;
+const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
 
 interface CreatePostModalProps {
   opened: boolean;
@@ -84,23 +86,23 @@ function CreatePostModalBody({
     validate: zodResolver(postFormSchema),
   });
 
+  const remainingSlots = MAX_POST_IMAGES - mediaItems.length;
+
   const handleDropFiles = async (files: File[]) => {
-    const remainingSlots = MAX_POST_IMAGES - mediaItems.length;
-    if (remainingSlots <= 0) {
+    if (remainingSlots <= 0 || files.length > remainingSlots) {
       notifications.show({
-        title: 'Đã đạt giới hạn ảnh',
-        message: `Mỗi bài viết chỉ được đính kèm tối đa ${MAX_POST_IMAGES} ảnh.`,
-        color: 'orange',
+        title: 'Vượt quá giới hạn ảnh',
+        message: `Chỉ được upload tối đa ${MAX_POST_IMAGES} ảnh cho mỗi bài viết.`,
+        color: 'red',
       });
       return;
     }
 
-    const filesToUpload = files.slice(0, remainingSlots);
-    setUploadingCount((c) => c + filesToUpload.length);
+    setUploadingCount((c) => c + files.length);
 
     try {
       const uploaded = await Promise.all(
-        filesToUpload.map((file) => mediaApi.upload(file, 'post'))
+        files.map((file) => mediaApi.upload(file, 'post'))
       );
 
       setMediaItems((prev) => [
@@ -121,7 +123,7 @@ function CreatePostModalBody({
         color: 'red',
       });
     } finally {
-      setUploadingCount((c) => Math.max(0, c - filesToUpload.length));
+      setUploadingCount((c) => Math.max(0, c - files.length));
     }
   };
 
@@ -131,10 +133,54 @@ function CreatePostModalBody({
     );
   };
 
+  const handleRejectFiles = (rejections: FileRejection[]) => {
+    const hasTooManyFiles = rejections.some((rejection) =>
+      rejection.errors.some((error) => error.code === 'too-many-files')
+    );
+
+    if (hasTooManyFiles || rejections.length > remainingSlots) {
+      notifications.show({
+        title: 'Vượt quá giới hạn ảnh',
+        message:
+          mediaItems.length > 0
+            ? `Chỉ được upload tối đa ${MAX_POST_IMAGES} ảnh cho mỗi bài viết (hiện đã có ${mediaItems.length}/${MAX_POST_IMAGES} ảnh).`
+            : `Chỉ được upload tối đa ${MAX_POST_IMAGES} ảnh cho mỗi bài viết.`,
+        color: 'red',
+      });
+      return;
+    }
+
+    const firstError = rejections[0]?.errors[0];
+    let message = 'Tệp được chọn không hợp lệ.';
+
+    if (firstError?.code === 'file-too-large') {
+      message = 'Kích thước mỗi ảnh tối đa là 10MB.';
+    } else if (firstError?.code === 'file-invalid-type') {
+      message = 'Chỉ hỗ trợ ảnh định dạng JPG, PNG, WebP, GIF.';
+    } else if (firstError?.message) {
+      message = firstError.message;
+    }
+
+    notifications.show({
+      title: 'Không thể chọn ảnh',
+      message,
+      color: 'red',
+    });
+  };
+
   const handleSubmit = form.onSubmit((values) => {
     const trimmedContent = values.content?.trim() ?? '';
     if (!trimmedContent && mediaItems.length === 0) {
       form.setFieldError('content', 'Vui lòng nhập nội dung hoặc thêm ít nhất 1 ảnh.');
+      return;
+    }
+
+    if (mediaItems.length > MAX_POST_IMAGES) {
+      notifications.show({
+        title: 'Vượt quá giới hạn ảnh',
+        message: `Chỉ được upload tối đa ${MAX_POST_IMAGES} ảnh cho mỗi bài viết.`,
+        color: 'red',
+      });
       return;
     }
 
@@ -214,8 +260,10 @@ function CreatePostModalBody({
         {mediaItems.length < MAX_POST_IMAGES && (
           <Dropzone
             onDrop={handleDropFiles}
+            onReject={handleRejectFiles}
             accept={IMAGE_MIME_TYPE}
-            maxSize={5 * 1024 * 1024}
+            maxSize={MAX_IMAGE_SIZE_BYTES}
+            maxFiles={remainingSlots}
             loading={uploadingCount > 0}
             multiple
           >
@@ -231,7 +279,7 @@ function CreatePostModalBody({
                   Kéo thả hoặc chọn ảnh ({mediaItems.length}/{MAX_POST_IMAGES})
                 </Text>
                 <Text size="xs" c="dimmed">
-                  Hỗ trợ JPG, PNG, WebP, GIF (tối đa 5MB/ảnh)
+                  Hỗ trợ JPG, PNG, WebP, GIF (tối đa 10MB/ảnh)
                 </Text>
               </Stack>
             </Group>

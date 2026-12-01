@@ -84,6 +84,37 @@ namespace BoxChatter.Tests.Services
         }
 
         [Fact]
+        public async Task UpdatePostAsync_MoreThan10MediaItems_ShouldThrow400AppException()
+        {
+            // Arrange
+            var userId = Guid.NewGuid();
+            var postId = Guid.NewGuid();
+            _postRepositoryMock
+                .Setup(r => r.GetByIdWithMediaAsync(postId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Post { Id = postId, UserId = userId, Content = "Original" });
+
+            var request = new UpdatePostRequest
+            {
+                Content = "Too many images",
+                MediaItems = Enumerable.Range(0, 11)
+                    .Select(i => new PostMediaItemRequest
+                    {
+                        Url = $"https://cdn.example.com/{i}.jpg",
+                        PublicId = $"boxchatter/posts/{userId:N}/{i}",
+                        SortOrder = i
+                    })
+                    .ToList()
+            };
+
+            // Act
+            var act = () => _sut.UpdatePostAsync(userId, postId, request);
+
+            // Assert
+            await act.Should().ThrowAsync<AppException>()
+                .Where(ex => ex.StatusCode == 400);
+        }
+
+        [Fact]
         public async Task CreatePostAsync_MediaOwnedByAnotherUser_ShouldThrow403AppException()
         {
             // Arrange

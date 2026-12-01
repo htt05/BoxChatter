@@ -35,7 +35,8 @@ namespace BoxChatter.API.Controllers
         /// <returns>The stored file URL, public ID, dimensions, and media type.</returns>
         [HttpPost("upload")]
         [Consumes("multipart/form-data")]
-        [RequestSizeLimit(MediaUploadValidator.MaxChatFileBytes + 1024 * 1024)]
+        [RequestSizeLimit(MediaUploadValidator.MaxImageBytes + 1024 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = MediaUploadValidator.MaxImageBytes + 1024 * 1024)]
         [ProducesResponseType(typeof(MediaUploadResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -44,6 +45,14 @@ namespace BoxChatter.API.Controllers
             [FromForm] string category,
             CancellationToken cancellationToken)
         {
+            if (Request?.Form?.Files.Count > 1)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Bad Request",
+                    detail: "Only one file per upload request is allowed.");
+            }
+
             if (file is null)
             {
                 return Problem(

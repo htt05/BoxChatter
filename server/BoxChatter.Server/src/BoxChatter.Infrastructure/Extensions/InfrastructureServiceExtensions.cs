@@ -40,6 +40,7 @@ namespace BoxChatter.Infrastructure.Extensions
             {
                 options.UseSqlServer(connectionString, sqlOptions =>
                 {
+                    sqlOptions.UseCompatibilityLevel(120);
                     sqlOptions.EnableRetryOnFailure(
                         maxRetryCount: 3,
                         maxRetryDelay: TimeSpan.FromSeconds(5),
