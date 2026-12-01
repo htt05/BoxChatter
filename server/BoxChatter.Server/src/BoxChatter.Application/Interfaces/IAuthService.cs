@@ -45,12 +45,16 @@ namespace BoxChatter.Application.Interfaces
             CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Revokes the provided refresh token if it exists and is active.
+        /// Revokes the provided refresh token if active and marks the associated user offline immediately.
         /// </summary>
         /// <param name="rawRefreshToken">The raw refresh token from the HttpOnly cookie.</param>
+        /// <param name="currentUserId">Optional authenticated user identifier fallback when the cookie is absent.</param>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
-        Task LogoutAsync(string? rawRefreshToken, CancellationToken cancellationToken = default);
+        Task LogoutAsync(
+            string? rawRefreshToken,
+            Guid? currentUserId = null,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves the summary profile of the currently authenticated user.

@@ -1,7 +1,8 @@
-import { AppShell, Box, Divider, Group, NavLink, Stack, Text, UnstyledButton } from '@mantine/core';
+import { AppShell, Badge, Box, Divider, Group, NavLink, Stack, Text, UnstyledButton } from '@mantine/core';
 import { Ban, Home, MessageCircle, UserPlus, Users } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { useConversations } from '@/features/chat/hooks/useChat';
 import classes from '@/features/layout/components/MainLayout.module.css';
 import { useAuthStore } from '@/stores/useAuthStore';
 
@@ -13,6 +14,8 @@ export function NavbarSidebar({ onNavigate }: NavbarSidebarProps) {
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
   const location = useLocation();
+  const { data: conversations = [] } = useConversations();
+  const totalUnreadCount = conversations.reduce((sum, conv) => sum + conv.unreadCount, 0);
 
   const handleGo = (path: string) => {
     navigate(path);
@@ -87,6 +90,13 @@ export function NavbarSidebar({ onNavigate }: NavbarSidebarProps) {
                 key={item.path}
                 label={item.label}
                 leftSection={<Icon size={18} />}
+                rightSection={
+                  item.path === '/messages' && totalUnreadCount > 0 ? (
+                    <Badge size="xs" circle color="blue" variant="filled">
+                      {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                    </Badge>
+                  ) : undefined
+                }
                 active={item.active}
                 onClick={() => handleGo(item.path)}
                 variant="light"

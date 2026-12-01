@@ -98,5 +98,15 @@ namespace BoxChatter.Application.Interfaces
             Guid currentUserId,
             int limit,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Retrieves the user identifiers of all accepted friends for <paramref name="userId"/>.
+        /// </summary>
+        /// <param name="userId">The user identifier.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>A list of accepted friend user identifiers.</returns>
+        Task<List<Guid>> GetAcceptedFriendIdsAsync(
+            Guid userId,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -71,6 +71,8 @@ export function HeaderSearchBar() {
       <Popover opened={opened && query.trim().length > 0} position="bottom-start" width={360} shadow="md">
         <Popover.Target>
           <TextInput
+            id="header-global-search"
+            name="headerSearch"
             placeholder="Tìm kiếm bạn bè..."
             size="sm"
             value={query}

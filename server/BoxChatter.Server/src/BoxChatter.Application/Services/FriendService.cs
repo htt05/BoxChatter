@@ -14,6 +14,7 @@ namespace BoxChatter.Application.Services
     {
         private readonly IUserRepository _userRepository;
         private readonly IFriendshipRepository _friendshipRepository;
+        private readonly IPresenceTracker _presenceTracker;
         private readonly IUnitOfWork _unitOfWork;
 
         /// <summary>
@@ -21,14 +22,17 @@ namespace BoxChatter.Application.Services
         /// </summary>
         /// <param name="userRepository">The user repository.</param>
         /// <param name="friendshipRepository">The friendship repository.</param>
+        /// <param name="presenceTracker">The real-time connection presence tracker.</param>
         /// <param name="unitOfWork">The unit of work for atomic persistence.</param>
         public FriendService(
             IUserRepository userRepository,
             IFriendshipRepository friendshipRepository,
+            IPresenceTracker presenceTracker,
             IUnitOfWork unitOfWork)
         {
             _userRepository = userRepository;
             _friendshipRepository = friendshipRepository;
+            _presenceTracker = presenceTracker;
             _unitOfWork = unitOfWork;
         }
 
@@ -57,23 +61,28 @@ namespace BoxChatter.Application.Services
                 .ToList();
 
             var friendIds = friendEntries.Select(x => x.User.Id).ToList();
+            var onlineUserIds = _presenceTracker.GetOnlineUsers(friendIds).ToHashSet();
             var mutualCounts = await _friendshipRepository.GetMutualFriendCountsAsync(
                 currentUserId,
                 friendIds,
                 cancellationToken);
 
-            return friendEntries.Select(x => new FriendItemResponse
-            {
-                Id = x.User.Id,
-                Username = x.User.Username,
-                FullName = x.User.FullName,
-                AvatarUrl = x.User.AvatarUrl,
-                Bio = x.User.Bio,
-                IsOnline = x.User.IsOnline,
-                LastSeen = x.User.LastSeen,
-                MutualFriendsCount = mutualCounts.GetValueOrDefault(x.User.Id, 0),
-                FriendsSince = x.UpdatedAt
-            }).ToList();
+            return friendEntries
+                .Select(x => new FriendItemResponse
+                {
+                    Id = x.User.Id,
+                    Username = x.User.Username,
+                    FullName = x.User.FullName,
+                    AvatarUrl = x.User.AvatarUrl,
+                    Bio = x.User.Bio,
+                    IsOnline = onlineUserIds.Contains(x.User.Id),
+                    LastSeen = x.User.LastSeen,
+                    MutualFriendsCount = mutualCounts.GetValueOrDefault(x.User.Id, 0),
+                    FriendsSince = x.UpdatedAt
+                })
+                .OrderByDescending(x => x.IsOnline)
+                .ThenBy(x => x.FullName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         /// <inheritdoc />

@@ -17,6 +17,9 @@ namespace BoxChatter.Application.Services
     {
         private readonly IUserRepository _userRepository;
         private readonly IRefreshTokenRepository _refreshTokenRepository;
+        private readonly IFriendshipRepository _friendshipRepository;
+        private readonly IPresenceTracker _presenceTracker;
+        private readonly IChatNotifier _chatNotifier;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IPasswordHasher _passwordHasher;
         private readonly ITokenService _tokenService;
@@ -27,6 +30,9 @@ namespace BoxChatter.Application.Services
         /// </summary>
         /// <param name="userRepository">The user repository.</param>
         /// <param name="refreshTokenRepository">The refresh token repository.</param>
+        /// <param name="friendshipRepository">The friendship repository used for offline notifications.</param>
+        /// <param name="presenceTracker">The active connection presence tracker.</param>
+        /// <param name="chatNotifier">The real-time chat notifier.</param>
         /// <param name="unitOfWork">The unit of work for atomic persistence.</param>
         /// <param name="passwordHasher">The password hashing service.</param>
         /// <param name="tokenService">The JWT and refresh token service.</param>
@@ -34,6 +40,9 @@ namespace BoxChatter.Application.Services
         public AuthService(
             IUserRepository userRepository,
             IRefreshTokenRepository refreshTokenRepository,
+            IFriendshipRepository friendshipRepository,
+            IPresenceTracker presenceTracker,
+            IChatNotifier chatNotifier,
             IUnitOfWork unitOfWork,
             IPasswordHasher passwordHasher,
             ITokenService tokenService,
@@ -41,6 +50,9 @@ namespace BoxChatter.Application.Services
         {
             _userRepository = userRepository;
             _refreshTokenRepository = refreshTokenRepository;
+            _friendshipRepository = friendshipRepository;
+            _presenceTracker = presenceTracker;
+            _chatNotifier = chatNotifier;
             _unitOfWork = unitOfWork;
             _passwordHasher = passwordHasher;
             _tokenService = tokenService;
@@ -180,21 +192,66 @@ namespace BoxChatter.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task LogoutAsync(string? rawRefreshToken, CancellationToken cancellationToken = default)
+        public async Task LogoutAsync(
+            string? rawRefreshToken,
+            Guid? currentUserId = null,
+            CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(rawRefreshToken))
+            var targetUserId = currentUserId;
+            var needsSave = false;
+
+            if (!string.IsNullOrWhiteSpace(rawRefreshToken))
             {
-                return;
+                var tokenHash = _tokenService.HashToken(rawRefreshToken);
+                var existingToken = await _refreshTokenRepository.GetByTokenHashAsync(tokenHash, cancellationToken);
+
+                if (existingToken is not null)
+                {
+                    if (existingToken.UserId != Guid.Empty)
+                    {
+                        targetUserId = existingToken.UserId;
+                    }
+
+                    if (!existingToken.IsRevoked)
+                    {
+                        existingToken.RevokedAt = DateTime.UtcNow;
+                        _refreshTokenRepository.Update(existingToken);
+                        needsSave = true;
+                    }
+                }
             }
 
-            var tokenHash = _tokenService.HashToken(rawRefreshToken);
-            var existingToken = await _refreshTokenRepository.GetByTokenHashAsync(tokenHash, cancellationToken);
+            Guid? offlineUserId = null;
+            var offlineAt = DateTime.UtcNow;
 
-            if (existingToken is not null && !existingToken.IsRevoked)
+            if (targetUserId.HasValue && targetUserId.Value != Guid.Empty)
             {
-                existingToken.RevokedAt = DateTime.UtcNow;
-                _refreshTokenRepository.Update(existingToken);
+                var hadConnections = _presenceTracker.ClearUserConnections(targetUserId.Value);
+                var user = await _userRepository.GetByIdAsync(targetUserId.Value, cancellationToken);
+
+                if (user is not null && (user.IsOnline || hadConnections))
+                {
+                    user.IsOnline = false;
+                    user.LastSeen = offlineAt;
+                    _userRepository.Update(user);
+                    needsSave = true;
+                    offlineUserId = targetUserId.Value;
+                }
+            }
+
+            if (needsSave)
+            {
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+
+            if (offlineUserId.HasValue)
+            {
+                var friendIds = await _friendshipRepository.GetAcceptedFriendIdsAsync(offlineUserId.Value, cancellationToken);
+                var onlineFriendIds = _presenceTracker.GetOnlineUsers(friendIds);
+                if (onlineFriendIds.Count > 0)
+                {
+                    await _chatNotifier.NotifyUserOfflineAsync(onlineFriendIds, offlineUserId.Value, offlineAt, cancellationToken);
+                }
             }
         }
 

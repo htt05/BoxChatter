@@ -15,6 +15,7 @@ namespace BoxChatter.Tests.Services
     {
         private readonly Mock<IUserRepository> _userRepositoryMock;
         private readonly Mock<IFriendshipRepository> _friendshipRepositoryMock;
+        private readonly Mock<IPresenceTracker> _presenceTrackerMock;
         private readonly Mock<IUnitOfWork> _unitOfWorkMock;
         private readonly FriendService _sut;
 
@@ -25,7 +26,12 @@ namespace BoxChatter.Tests.Services
         {
             _userRepositoryMock = new Mock<IUserRepository>();
             _friendshipRepositoryMock = new Mock<IFriendshipRepository>();
+            _presenceTrackerMock = new Mock<IPresenceTracker>();
             _unitOfWorkMock = new Mock<IUnitOfWork>();
+
+            _presenceTrackerMock
+                .Setup(p => p.GetOnlineUsers(It.IsAny<IEnumerable<Guid>>()))
+                .Returns(Array.Empty<Guid>());
 
             _friendshipRepositoryMock
                 .Setup(r => r.GetMutualFriendCountsAsync(
@@ -37,6 +43,7 @@ namespace BoxChatter.Tests.Services
             _sut = new FriendService(
                 _userRepositoryMock.Object,
                 _friendshipRepositoryMock.Object,
+                _presenceTrackerMock.Object,
                 _unitOfWorkMock.Object);
         }
 

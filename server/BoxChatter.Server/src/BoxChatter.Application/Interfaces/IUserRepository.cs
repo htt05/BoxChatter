@@ -45,5 +45,15 @@ namespace BoxChatter.Application.Interfaces
             string query,
             int limit,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Retrieves active users matching any identifier in <paramref name="userIds"/>.
+        /// </summary>
+        /// <param name="userIds">The collection of user identifiers.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>A read-only list of matching users.</returns>
+        Task<IReadOnlyList<User>> GetByIdsAsync(
+            IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken = default);
     }
 }

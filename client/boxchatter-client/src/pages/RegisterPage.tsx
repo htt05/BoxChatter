@@ -84,6 +84,9 @@ export function RegisterPage() {
                   )}
 
                   <TextInput
+                    id="register-fullname"
+                    name="fullName"
+                    autoComplete="name"
                     label="Full Name"
                     placeholder="John Doe"
                     key={form.key('fullName')}
@@ -91,6 +94,9 @@ export function RegisterPage() {
                   />
 
                   <TextInput
+                    id="register-username"
+                    name="username"
+                    autoComplete="username"
                     label="Username"
                     placeholder="john_doe"
                     description="3-30 characters: letters, numbers, and underscores only"
@@ -99,6 +105,9 @@ export function RegisterPage() {
                   />
 
                   <TextInput
+                    id="register-email"
+                    name="email"
+                    autoComplete="email"
                     label="Email"
                     placeholder="you@example.com"
                     key={form.key('email')}
@@ -106,6 +115,9 @@ export function RegisterPage() {
                   />
 
                   <PasswordInput
+                    id="register-password"
+                    name="password"
+                    autoComplete="new-password"
                     label="Password"
                     placeholder="Minimum 8 chars, upper, lower, digit"
                     key={form.key('password')}
@@ -113,6 +125,9 @@ export function RegisterPage() {
                   />
 
                   <PasswordInput
+                    id="register-confirm-password"
+                    name="confirmPassword"
+                    autoComplete="new-password"
                     label="Confirm Password"
                     placeholder="Re-enter your password"
                     key={form.key('confirmPassword')}

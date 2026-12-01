@@ -1,5 +1,5 @@
 import { ActionIcon, Button, Group, Menu } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import {
   Ban,
   Check,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { useOpenDirectChat } from '@/features/chat/hooks/useChat';
 import {
   useAcceptFriendRequest,
   useBlockUser,
@@ -23,6 +24,7 @@ import {
   useUnblockUser,
   useUnfriend,
 } from '@/features/friends/hooks/useFriends';
+import { useChatStore } from '@/stores/useChatStore';
 import type { UserProfile } from '@/types/user';
 
 interface ProfileRelationshipActionsProps {
@@ -35,6 +37,9 @@ export function ProfileRelationshipActions({
   onOpenEditModal,
 }: ProfileRelationshipActionsProps) {
   const navigate = useNavigate();
+  const isMobile = useMediaQuery('(max-width: 768px)');
+  const openDirectMutation = useOpenDirectChat();
+  const openWindow = useChatStore((state) => state.openWindow);
   const [confirmUnfriendOpened, { open: openUnfriend, close: closeUnfriend }] = useDisclosure(false);
   const [confirmBlockOpened, { open: openBlock, close: closeBlock }] = useDisclosure(false);
 
@@ -118,7 +123,15 @@ export function ProfileRelationshipActions({
             <Menu.Dropdown>
               <Menu.Item
                 leftSection={<MessageCircle size={15} />}
-                onClick={() => navigate('/messages')}
+                onClick={() => {
+                  void openDirectMutation.mutateAsync(profile.id).then((conv) => {
+                    if (isMobile) {
+                      navigate(`/messages?conv=${conv.id}`);
+                    } else {
+                      openWindow(conv.id);
+                    }
+                  });
+                }}
               >
                 Nhắn tin
               </Menu.Item>
