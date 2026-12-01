@@ -20,6 +20,16 @@ namespace BoxChatter.API.Extensions
         /// </summary>
         public const string AuthRefreshPolicy = "auth-refresh";
 
+        /// <summary>
+        /// The rate limit policy name applied to creating posts (10 posts per 5 minutes).
+        /// </summary>
+        public const string CreatePostPolicy = "create-post";
+
+        /// <summary>
+        /// The rate limit policy name applied to creating comments (30 comments per 1 minute).
+        /// </summary>
+        public const string CreateCommentPolicy = "create-comment";
+
         private static readonly JsonSerializerOptions _jsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -43,6 +53,14 @@ namespace BoxChatter.API.Extensions
                 options.AddPolicy(
                     AuthRefreshPolicy,
                     context => CreateIpFixedWindowLimiter(context, permitLimit: 20, window: TimeSpan.FromMinutes(1)));
+
+                options.AddPolicy(
+                    CreatePostPolicy,
+                    context => CreateUserOrIpFixedWindowLimiter(context, permitLimit: 10, window: TimeSpan.FromMinutes(5)));
+
+                options.AddPolicy(
+                    CreateCommentPolicy,
+                    context => CreateUserOrIpFixedWindowLimiter(context, permitLimit: 30, window: TimeSpan.FromMinutes(1)));
 
                 options.OnRejected = async (context, cancellationToken) =>
                 {
@@ -79,6 +97,29 @@ namespace BoxChatter.API.Extensions
 
             return RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: clientIp,
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permitLimit,
+                    Window = window,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                });
+        }
+
+        private static RateLimitPartition<string> CreateUserOrIpFixedWindowLimiter(
+            HttpContext context,
+            int permitLimit,
+            TimeSpan window)
+        {
+            var userId = context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? context.User?.FindFirst("sub")?.Value;
+            var partitionKey = !string.IsNullOrWhiteSpace(userId)
+                ? $"user:{userId}"
+                : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+
+            return RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: partitionKey,
                 factory: _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = permitLimit,

@@ -1,0 +1,271 @@
+import { useState } from 'react';
+import {
+  ActionIcon,
+  Box,
+  Button,
+  Group,
+  Image,
+  Loader,
+  Modal,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  Textarea,
+} from '@mantine/core';
+import { Dropzone, IMAGE_MIME_TYPE } from '@mantine/dropzone';
+import { useForm, zodResolver } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+import { Globe, ImagePlus, Lock, Upload, Users, X } from 'lucide-react';
+import { mediaApi } from '@/api/mediaApi';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import { useCreatePost, useUpdatePost } from '@/features/feed/hooks/usePosts';
+import { postFormSchema, type PostFormValues } from '@/features/feed/schemas/postSchemas';
+import { useAuthStore } from '@/stores/useAuthStore';
+import type { PostItem, PostMediaItemRequest, PostPrivacy } from '@/types/post';
+import { extractApiErrorMessage } from '@/utils/errorMessage';
+
+const MAX_POST_IMAGES = 10;
+
+interface CreatePostModalProps {
+  opened: boolean;
+  onClose: () => void;
+  editingPost?: PostItem | null;
+}
+
+const privacyOptions = [
+  { value: 'Public', label: 'Công khai' },
+  { value: 'Friends', label: 'Bạn bè' },
+  { value: 'OnlyMe', label: 'Chỉ mình tôi' },
+];
+
+function renderPrivacyIcon(privacy: PostPrivacy) {
+  switch (privacy) {
+    case 'Friends':
+      return <Users size={14} />;
+    case 'OnlyMe':
+      return <Lock size={14} />;
+    default:
+      return <Globe size={14} />;
+  }
+}
+
+function CreatePostModalBody({
+  onClose,
+  editingPost,
+}: {
+  onClose: () => void;
+  editingPost?: PostItem | null;
+}) {
+  const user = useAuthStore((state) => state.user);
+  const createMutation = useCreatePost();
+  const updateMutation = useUpdatePost();
+
+  const [mediaItems, setMediaItems] = useState<PostMediaItemRequest[]>(() =>
+    editingPost
+      ? editingPost.mediaItems.map((m, idx) => ({
+          id: m.id,
+          url: m.url,
+          publicId: m.publicId,
+          mediaType: m.mediaType,
+          width: m.width,
+          height: m.height,
+          sortOrder: idx,
+        }))
+      : []
+  );
+  const [uploadingCount, setUploadingCount] = useState(0);
+
+  const form = useForm<PostFormValues>({
+    initialValues: {
+      content: editingPost?.content ?? '',
+      privacy: editingPost?.privacy ?? 'Public',
+    },
+    validate: zodResolver(postFormSchema),
+  });
+
+  const handleDropFiles = async (files: File[]) => {
+    const remainingSlots = MAX_POST_IMAGES - mediaItems.length;
+    if (remainingSlots <= 0) {
+      notifications.show({
+        title: 'Đã đạt giới hạn ảnh',
+        message: `Mỗi bài viết chỉ được đính kèm tối đa ${MAX_POST_IMAGES} ảnh.`,
+        color: 'orange',
+      });
+      return;
+    }
+
+    const filesToUpload = files.slice(0, remainingSlots);
+    setUploadingCount((c) => c + filesToUpload.length);
+
+    try {
+      const uploaded = await Promise.all(
+        filesToUpload.map((file) => mediaApi.upload(file, 'post'))
+      );
+
+      setMediaItems((prev) => [
+        ...prev,
+        ...uploaded.map((res, idx) => ({
+          url: res.url,
+          publicId: res.publicId,
+          mediaType: 'Image' as const,
+          width: res.width ?? null,
+          height: res.height ?? null,
+          sortOrder: prev.length + idx,
+        })),
+      ]);
+    } catch (error) {
+      notifications.show({
+        title: 'Tải ảnh thất bại',
+        message: extractApiErrorMessage(error, 'Không thể tải ảnh lên. Vui lòng thử lại.'),
+        color: 'red',
+      });
+    } finally {
+      setUploadingCount((c) => Math.max(0, c - filesToUpload.length));
+    }
+  };
+
+  const handleRemoveMedia = (index: number) => {
+    setMediaItems((prev) =>
+      prev.filter((_, i) => i !== index).map((item, i) => ({ ...item, sortOrder: i }))
+    );
+  };
+
+  const handleSubmit = form.onSubmit((values) => {
+    const trimmedContent = values.content?.trim() ?? '';
+    if (!trimmedContent && mediaItems.length === 0) {
+      form.setFieldError('content', 'Vui lòng nhập nội dung hoặc thêm ít nhất 1 ảnh.');
+      return;
+    }
+
+    const payload = {
+      content: trimmedContent || null,
+      privacy: values.privacy as PostPrivacy,
+      mediaItems: mediaItems.map((item, idx) => ({ ...item, sortOrder: idx })),
+    };
+
+    if (editingPost) {
+      updateMutation.mutate(
+        { postId: editingPost.id, payload },
+        { onSuccess: () => onClose() }
+      );
+    } else {
+      createMutation.mutate(payload, { onSuccess: () => onClose() });
+    }
+  });
+
+  const isSubmitting = createMutation.isPending || updateMutation.isPending || uploadingCount > 0;
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <Stack gap="md">
+        {user && (
+          <Group justify="space-between" align="center">
+            <Group gap="sm">
+              <UserAvatar src={user.avatarUrl} name={user.fullName} size={40} />
+              <Stack gap={2}>
+                <Text fw={600} size="sm">
+                  {user.fullName}
+                </Text>
+                <Select
+                  size="xs"
+                  w={150}
+                  data={privacyOptions}
+                  leftSection={renderPrivacyIcon(form.values.privacy as PostPrivacy)}
+                  allowDeselect={false}
+                  {...form.getInputProps('privacy')}
+                />
+              </Stack>
+            </Group>
+          </Group>
+        )}
+
+        <Textarea
+          placeholder="Bạn đang nghĩ gì?"
+          autosize
+          minRows={3}
+          maxRows={8}
+          {...form.getInputProps('content')}
+        />
+
+        {mediaItems.length > 0 && (
+          <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">
+            {mediaItems.map((item, idx) => (
+              <Box key={`${item.url}-${idx}`} pos="relative">
+                <Image src={item.url} alt={`Preview ${idx + 1}`} h={120} radius="md" fit="cover" />
+                <ActionIcon
+                  variant="filled"
+                  color="dark"
+                  size="sm"
+                  radius="xl"
+                  pos="absolute"
+                  top={6}
+                  right={6}
+                  onClick={() => handleRemoveMedia(idx)}
+                  aria-label="Xóa ảnh"
+                >
+                  <X size={14} />
+                </ActionIcon>
+              </Box>
+            ))}
+          </SimpleGrid>
+        )}
+
+        {mediaItems.length < MAX_POST_IMAGES && (
+          <Dropzone
+            onDrop={handleDropFiles}
+            accept={IMAGE_MIME_TYPE}
+            maxSize={5 * 1024 * 1024}
+            loading={uploadingCount > 0}
+            multiple
+          >
+            <Group justify="center" gap="sm" mih={72} style={{ pointerEvents: 'none' }}>
+              <Dropzone.Accept>
+                <Upload size={22} />
+              </Dropzone.Accept>
+              <Dropzone.Idle>
+                {uploadingCount > 0 ? <Loader size="sm" /> : <ImagePlus size={22} />}
+              </Dropzone.Idle>
+              <Stack gap={2}>
+                <Text size="sm" fw={500}>
+                  Kéo thả hoặc chọn ảnh ({mediaItems.length}/{MAX_POST_IMAGES})
+                </Text>
+                <Text size="xs" c="dimmed">
+                  Hỗ trợ JPG, PNG, WebP, GIF (tối đa 5MB/ảnh)
+                </Text>
+              </Stack>
+            </Group>
+          </Dropzone>
+        )}
+
+        <Group justify="flex-end">
+          <Button variant="subtle" onClick={onClose} disabled={isSubmitting}>
+            Hủy
+          </Button>
+          <Button type="submit" loading={isSubmitting}>
+            {editingPost ? 'Lưu thay đổi' : 'Đăng bài'}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+export function CreatePostModal({ opened, onClose, editingPost }: CreatePostModalProps) {
+  return (
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={editingPost ? 'Chỉnh sửa bài viết' : 'Tạo bài viết'}
+      size="lg"
+    >
+      {opened && (
+        <CreatePostModalBody
+          key={editingPost?.id ?? 'create-post'}
+          onClose={onClose}
+          editingPost={editingPost}
+        />
+      )}
+    </Modal>
+  );
+}
