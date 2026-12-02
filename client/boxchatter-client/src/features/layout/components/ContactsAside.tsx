@@ -12,26 +12,41 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { Search } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { useOpenDirectChat } from '@/features/chat/hooks/useChat';
 import { useFriends } from '@/features/friends/hooks/useFriends';
 import classes from '@/features/layout/components/MainLayout.module.css';
+import { useChatStore } from '@/stores/useChatStore';
 
 export function ContactsAside() {
   const [filter, setFilter] = useState('');
   const { data: friends = [], isLoading } = useFriends();
-  const navigate = useNavigate();
+  const onlineUserIds = useChatStore((state) => state.onlineUserIds);
+  const openWindow = useChatStore((state) => state.openWindow);
+  const openDirectMutation = useOpenDirectChat();
 
   const normalized = filter.trim().toLowerCase();
-  const visibleFriends = normalized
-    ? friends.filter(
-        (f) =>
-          f.fullName.toLowerCase().includes(normalized) ||
-          f.username.toLowerCase().includes(normalized),
-      )
-    : friends;
+  const friendsWithPresence = friends.map((friend) => ({
+    ...friend,
+    isOnline: onlineUserIds.has(friend.id) || friend.isOnline,
+  }));
 
-  const onlineCount = friends.filter((f) => f.isOnline).length;
+  const visibleFriends = (
+    normalized
+      ? friendsWithPresence.filter(
+          (f) =>
+            f.fullName.toLowerCase().includes(normalized) ||
+            f.username.toLowerCase().includes(normalized),
+        )
+      : friendsWithPresence
+  ).sort((a, b) => Number(b.isOnline) - Number(a.isOnline));
+
+  const onlineCount = friendsWithPresence.filter((f) => f.isOnline).length;
+
+  const handleOpenChat = async (friendId: string) => {
+    const conversation = await openDirectMutation.mutateAsync(friendId);
+    openWindow(conversation.id);
+  };
 
   return (
     <AppShell.Aside p="sm">
@@ -46,6 +61,8 @@ export function ContactsAside() {
         </Group>
 
         <TextInput
+          id="contacts-aside-filter"
+          name="contactsFilter"
           placeholder="Lọc bạn bè..."
           size="xs"
           value={filter}
@@ -73,7 +90,7 @@ export function ContactsAside() {
                 <UnstyledButton
                   key={friend.id}
                   className={classes.contactRow}
-                  onClick={() => navigate(`/profile/${friend.id}`)}
+                  onClick={() => void handleOpenChat(friend.id)}
                 >
                   <Group gap="sm" wrap="nowrap">
                     <UserAvatar

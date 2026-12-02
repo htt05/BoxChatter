@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
 import { friendApi } from '@/api/friendApi';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useChatStore } from '@/stores/useChatStore';
 import type { FriendRequestType } from '@/types/friend';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 
@@ -19,6 +21,8 @@ function useInvalidateFriendGraph() {
 
   return (targetUserId?: string) => {
     void queryClient.invalidateQueries({ queryKey: friendQueryKeys.all });
+    void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    void queryClient.invalidateQueries({ queryKey: ['conversation'] });
     void queryClient.invalidateQueries({ queryKey: ['users', 'search'] });
     if (currentUserId) {
       void queryClient.invalidateQueries({ queryKey: ['user', currentUserId] });
@@ -32,10 +36,23 @@ function useInvalidateFriendGraph() {
 }
 
 export function useFriends(query?: string) {
-  return useQuery({
+  const syncOnlineUsers = useChatStore((state) => state.syncOnlineUsers);
+  const result = useQuery({
     queryKey: friendQueryKeys.list(query),
     queryFn: () => friendApi.getFriends(query),
   });
+
+  useEffect(() => {
+    if (!result.data) {
+      return;
+    }
+
+    const knownIds = result.data.map((friend) => friend.id);
+    const onlineIds = result.data.filter((friend) => friend.isOnline).map((friend) => friend.id);
+    syncOnlineUsers(onlineIds, knownIds);
+  }, [result.data, syncOnlineUsers]);
+
+  return result;
 }
 
 export function useFriendRequests(type: FriendRequestType) {

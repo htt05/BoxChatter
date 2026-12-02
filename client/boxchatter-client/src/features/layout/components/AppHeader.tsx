@@ -1,9 +1,14 @@
 import {
   ActionIcon,
   AppShell,
+  Badge,
+  Box,
   Burger,
   Group,
+  Indicator,
   Menu,
+  ScrollArea,
+  Stack,
   Text,
   Tooltip,
   UnstyledButton,
@@ -24,9 +29,13 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useLogout } from '@/features/auth/hooks/useAuth';
+import { useConversations } from '@/features/chat/hooks/useChat';
+import { formatLastMessagePreview } from '@/features/chat/utils/chatHelpers';
+import { formatRelativeTime } from '@/features/feed/utils/dateTime';
 import { HeaderSearchBar } from '@/features/layout/components/HeaderSearchBar';
 import classes from '@/features/layout/components/MainLayout.module.css';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useChatStore } from '@/stores/useChatStore';
 
 interface AppHeaderProps {
   mobileNavOpened: boolean;
@@ -51,6 +60,10 @@ export function AppHeader({
   const logoutMutation = useLogout();
   const navigate = useNavigate();
   const location = useLocation();
+  const { data: conversations = [] } = useConversations();
+  const openWindow = useChatStore((state) => state.openWindow);
+  const setActiveConversation = useChatStore((state) => state.setActiveConversation);
+  const totalUnreadCount = conversations.reduce((sum, conv) => sum + conv.unreadCount, 0);
 
   return (
     <AppShell.Header px="md">
@@ -83,7 +96,17 @@ export function AppHeader({
                   className={`${classes.headerNavBtn} ${isActive ? classes.headerNavBtnActive : ''}`}
                   aria-label={label}
                 >
-                  <Icon size={20} />
+                  {path === '/messages' && totalUnreadCount > 0 ? (
+                    <Indicator
+                      label={totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                      size={16}
+                      color="red"
+                    >
+                      <Icon size={20} />
+                    </Indicator>
+                  ) : (
+                    <Icon size={20} />
+                  )}
                 </UnstyledButton>
               </Tooltip>
             );
@@ -91,6 +114,91 @@ export function AppHeader({
         </Group>
 
         <Group gap="xs" wrap="nowrap">
+          <Menu position="bottom-end" width={310}>
+            <Menu.Target>
+              <Tooltip label="Tin nhắn gần đây">
+                <Indicator
+                  disabled={totalUnreadCount === 0}
+                  label={totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                  size={16}
+                  color="red"
+                >
+                  <ActionIcon variant="default" size="lg" aria-label="Tin nhắn gần đây">
+                    <MessageCircle size={18} />
+                  </ActionIcon>
+                </Indicator>
+              </Tooltip>
+            </Menu.Target>
+
+            <Menu.Dropdown p="xs">
+              <Group justify="space-between" px={6} py={4}>
+                <Text size="sm" fw={700}>
+                  Tin nhắn
+                </Text>
+                <UnstyledButton onClick={() => navigate('/messages')}>
+                  <Text size="xs" c="blue" fw={600}>
+                    Xem tất cả
+                  </Text>
+                </UnstyledButton>
+              </Group>
+
+              <Menu.Divider />
+
+              <ScrollArea mah={280}>
+                {conversations.length === 0 ? (
+                  <Text size="xs" c="dimmed" ta="center" py="md">
+                    Chưa có cuộc trò chuyện nào
+                  </Text>
+                ) : (
+                  <Stack gap={2}>
+                    {conversations.slice(0, 8).map((conv) => (
+                      <Menu.Item
+                        key={conv.id}
+                        onClick={() => {
+                          if (location.pathname.startsWith('/messages')) {
+                            setActiveConversation(conv.id);
+                          } else {
+                            openWindow(conv.id);
+                          }
+                        }}
+                      >
+                        <Group gap="sm" wrap="nowrap">
+                          <UserAvatar
+                            src={conv.displayAvatar}
+                            name={conv.displayName}
+                            size={34}
+                            showStatus={conv.type === 'Direct' && !conv.isBlocked}
+                            isOnline={!conv.isBlocked && conv.isOnline}
+                          />
+                          <Box flex={1} style={{ minWidth: 0 }}>
+                            <Group justify="space-between" gap={4} wrap="nowrap">
+                              <Text size="xs" fw={conv.unreadCount > 0 ? 700 : 600} truncate>
+                                {conv.displayName}
+                              </Text>
+                              <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+                                {formatRelativeTime(conv.updatedAt)}
+                              </Text>
+                            </Group>
+                            <Group justify="space-between" gap={4} wrap="nowrap">
+                              <Text size="xs" c="dimmed" truncate>
+                                {formatLastMessagePreview(conv.lastMessage, user?.id)}
+                              </Text>
+                              {conv.unreadCount > 0 && (
+                                <Badge size="xs" circle color="blue">
+                                  {conv.unreadCount}
+                                </Badge>
+                              )}
+                            </Group>
+                          </Box>
+                        </Group>
+                      </Menu.Item>
+                    ))}
+                  </Stack>
+                )}
+              </ScrollArea>
+            </Menu.Dropdown>
+          </Menu>
+
           <Tooltip label={computedColorScheme === 'dark' ? 'Chế độ sáng' : 'Chế độ tối'}>
             <ActionIcon
               variant="default"

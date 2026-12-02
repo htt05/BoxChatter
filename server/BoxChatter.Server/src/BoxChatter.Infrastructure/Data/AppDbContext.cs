@@ -53,6 +53,21 @@ namespace BoxChatter.Infrastructure.Data
         public DbSet<Comment> Comments => Set<Comment>();
 
         /// <summary>
+        /// Gets or sets the chat conversations table.
+        /// </summary>
+        public DbSet<Conversation> Conversations => Set<Conversation>();
+
+        /// <summary>
+        /// Gets or sets the conversation participants table.
+        /// </summary>
+        public DbSet<ConversationParticipant> ConversationParticipants => Set<ConversationParticipant>();
+
+        /// <summary>
+        /// Gets or sets the chat messages table.
+        /// </summary>
+        public DbSet<Message> Messages => Set<Message>();
+
+        /// <summary>
         /// Configures entity mappings by scanning the Infrastructure assembly for configurations.
         /// </summary>
         /// <param name="modelBuilder">The builder used to construct the EF Core model.</param>

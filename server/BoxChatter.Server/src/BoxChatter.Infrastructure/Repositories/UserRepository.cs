@@ -72,5 +72,21 @@ namespace BoxChatter.Infrastructure.Repositories
                 .Take(limit)
                 .ToListAsync(cancellationToken);
         }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<User>> GetByIdsAsync(
+            IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken = default)
+        {
+            if (userIds.Count == 0)
+            {
+                return Array.Empty<User>();
+            }
+
+            return await DbSet
+                .AsNoTracking()
+                .Where(u => userIds.Contains(u.Id))
+                .ToListAsync(cancellationToken);
+        }
     }
 }

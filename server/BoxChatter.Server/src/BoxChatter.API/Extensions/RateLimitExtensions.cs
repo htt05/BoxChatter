@@ -30,6 +30,11 @@ namespace BoxChatter.API.Extensions
         /// </summary>
         public const string CreateCommentPolicy = "create-comment";
 
+        /// <summary>
+        /// The rate limit policy name applied to sending chat messages (60 messages per 1 minute).
+        /// </summary>
+        public const string SendMessagePolicy = "send-message";
+
         private static readonly JsonSerializerOptions _jsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -61,6 +66,10 @@ namespace BoxChatter.API.Extensions
                 options.AddPolicy(
                     CreateCommentPolicy,
                     context => CreateUserOrIpFixedWindowLimiter(context, permitLimit: 30, window: TimeSpan.FromMinutes(1)));
+
+                options.AddPolicy(
+                    SendMessagePolicy,
+                    context => CreateUserOrIpFixedWindowLimiter(context, permitLimit: 60, window: TimeSpan.FromMinutes(1)));
 
                 options.OnRejected = async (context, cancellationToken) =>
                 {

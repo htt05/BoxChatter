@@ -151,7 +151,8 @@ namespace BoxChatter.API.Controllers
         public async Task<IActionResult> Logout(CancellationToken cancellationToken)
         {
             var rawRefreshToken = Request.Cookies[_jwtSettings.CookieName];
-            await _authService.LogoutAsync(rawRefreshToken, cancellationToken);
+            var currentUserId = User.TryGetCurrentUserId();
+            await _authService.LogoutAsync(rawRefreshToken, currentUserId, cancellationToken);
 
             DeleteRefreshTokenCookie();
             return Ok();

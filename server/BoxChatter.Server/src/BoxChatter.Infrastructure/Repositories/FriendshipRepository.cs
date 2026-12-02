@@ -220,7 +220,8 @@ namespace BoxChatter.Infrastructure.Repositories
                 .ToList();
         }
 
-        private async Task<List<Guid>> GetAcceptedFriendIdsAsync(Guid userId, CancellationToken cancellationToken)
+        /// <inheritdoc />
+        public async Task<List<Guid>> GetAcceptedFriendIdsAsync(Guid userId, CancellationToken cancellationToken = default)
         {
             return await DbSet
                 .AsNoTracking()

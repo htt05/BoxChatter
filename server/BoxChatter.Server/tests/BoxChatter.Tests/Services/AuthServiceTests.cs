@@ -17,6 +17,9 @@ namespace BoxChatter.Tests.Services
     {
         private readonly Mock<IUserRepository> _userRepositoryMock;
         private readonly Mock<IRefreshTokenRepository> _refreshTokenRepositoryMock;
+        private readonly Mock<IFriendshipRepository> _friendshipRepositoryMock;
+        private readonly Mock<IPresenceTracker> _presenceTrackerMock;
+        private readonly Mock<IChatNotifier> _chatNotifierMock;
         private readonly Mock<IUnitOfWork> _unitOfWorkMock;
         private readonly Mock<IPasswordHasher> _passwordHasherMock;
         private readonly Mock<ITokenService> _tokenServiceMock;
@@ -29,9 +32,19 @@ namespace BoxChatter.Tests.Services
         {
             _userRepositoryMock = new Mock<IUserRepository>();
             _refreshTokenRepositoryMock = new Mock<IRefreshTokenRepository>();
+            _friendshipRepositoryMock = new Mock<IFriendshipRepository>();
+            _presenceTrackerMock = new Mock<IPresenceTracker>();
+            _chatNotifierMock = new Mock<IChatNotifier>();
             _unitOfWorkMock = new Mock<IUnitOfWork>();
             _passwordHasherMock = new Mock<IPasswordHasher>();
             _tokenServiceMock = new Mock<ITokenService>();
+
+            _friendshipRepositoryMock
+                .Setup(f => f.GetAcceptedFriendIdsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<Guid>());
+            _presenceTrackerMock
+                .Setup(p => p.GetOnlineUsers(It.IsAny<IEnumerable<Guid>>()))
+                .Returns(Array.Empty<Guid>());
 
             var jwtSettings = Options.Create(new JwtSettings
             {
@@ -45,6 +58,9 @@ namespace BoxChatter.Tests.Services
             _sut = new AuthService(
                 _userRepositoryMock.Object,
                 _refreshTokenRepositoryMock.Object,
+                _friendshipRepositoryMock.Object,
+                _presenceTrackerMock.Object,
+                _chatNotifierMock.Object,
                 _unitOfWorkMock.Object,
                 _passwordHasherMock.Object,
                 _tokenServiceMock.Object,
@@ -620,6 +636,64 @@ namespace BoxChatter.Tests.Services
             // Assert
             _refreshTokenRepositoryMock.Verify(r => r.Update(It.IsAny<RefreshToken>()), Times.Never);
             _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task LogoutAsync_WithActiveUserSession_MarksUserOfflineClearsPresenceAndNotifiesOnlineFriends()
+        {
+            // Arrange
+            var userId = Guid.NewGuid();
+            var onlineFriendId = Guid.NewGuid();
+            var offlineFriendId = Guid.NewGuid();
+            var user = new User
+            {
+                Id = userId,
+                Username = "johndoe",
+                Email = "john@example.com",
+                FullName = "John Doe",
+                PasswordHash = "hash",
+                IsOnline = true
+            };
+            var activeToken = new RefreshToken
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                TokenHash = "active-hash",
+                ExpiresAt = DateTime.UtcNow.AddDays(7)
+            };
+
+            _tokenServiceMock.Setup(t => t.HashToken("active-raw")).Returns("active-hash");
+            _refreshTokenRepositoryMock
+                .Setup(r => r.GetByTokenHashAsync("active-hash", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(activeToken);
+            _userRepositoryMock
+                .Setup(u => u.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(user);
+            _presenceTrackerMock.Setup(p => p.ClearUserConnections(userId)).Returns(true);
+            _friendshipRepositoryMock
+                .Setup(f => f.GetAcceptedFriendIdsAsync(userId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<Guid> { onlineFriendId, offlineFriendId });
+            _presenceTrackerMock
+                .Setup(p => p.GetOnlineUsers(It.Is<IEnumerable<Guid>>(ids => ids.Contains(onlineFriendId))))
+                .Returns(new[] { onlineFriendId });
+
+            // Act
+            await _sut.LogoutAsync("active-raw");
+
+            // Assert
+            activeToken.IsRevoked.Should().BeTrue();
+            user.IsOnline.Should().BeFalse();
+            user.LastSeen.Should().NotBeNull();
+            _presenceTrackerMock.Verify(p => p.ClearUserConnections(userId), Times.Once);
+            _userRepositoryMock.Verify(u => u.Update(user), Times.Once);
+            _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _chatNotifierMock.Verify(
+                n => n.NotifyUserOfflineAsync(
+                    It.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { onlineFriendId })),
+                    userId,
+                    It.IsAny<DateTime>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
         }
 
         [Fact]

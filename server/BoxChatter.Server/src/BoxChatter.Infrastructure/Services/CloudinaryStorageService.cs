@@ -106,6 +106,30 @@ namespace BoxChatter.Infrastructure.Services
                     publicId,
                     (int)response.StatusCode,
                     body);
+                return;
+            }
+
+            var imageBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (imageBody.Contains("\"not found\"", StringComparison.OrdinalIgnoreCase))
+            {
+                using var rawContent = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["public_id"] = publicId,
+                    ["timestamp"] = timestamp,
+                    ["api_key"] = _settings.ApiKey,
+                    ["signature"] = signature
+                });
+
+                using var rawResponse = await _httpClient.PostAsync("raw/destroy", rawContent, cancellationToken);
+                if (!rawResponse.IsSuccessStatusCode)
+                {
+                    var rawBody = await rawResponse.Content.ReadAsStringAsync(cancellationToken);
+                    _logger.LogWarning(
+                        "Cloudinary raw deletion failed for PublicId {PublicId} ({StatusCode}): {Body}",
+                        publicId,
+                        (int)rawResponse.StatusCode,
+                        rawBody);
+                }
             }
         }
 

@@ -1,7 +1,10 @@
 using BoxChatter.API.BackgroundServices;
 using BoxChatter.API.Extensions;
+using BoxChatter.API.Hubs;
 using BoxChatter.API.Middleware;
+using BoxChatter.API.Services;
 using BoxChatter.Application.Extensions;
+using BoxChatter.Application.Interfaces;
 using BoxChatter.Infrastructure.Extensions;
 using Serilog;
 
@@ -34,6 +37,12 @@ namespace BoxChatter.API
             builder.Services.AddJwtAuthentication(builder.Configuration);
             builder.Services.AddRateLimitingPolicies();
             builder.Services.AddHostedService<RefreshTokenCleanupService>();
+            builder.Services.AddSignalR()
+                .AddJsonProtocol(options =>
+                {
+                    options.PayloadSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+                });
+            builder.Services.AddScoped<IChatNotifier, SignalRChatNotifier>();
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>
                 {
@@ -59,6 +68,7 @@ namespace BoxChatter.API
             app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();
+            app.MapHub<ChatterHub>("/hubs/chatter");
 
             app.Run();
         }

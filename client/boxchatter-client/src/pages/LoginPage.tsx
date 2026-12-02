@@ -85,6 +85,9 @@ export function LoginPage() {
                   )}
 
                   <TextInput
+                    id="login-identifier"
+                    name="identifier"
+                    autoComplete="username"
                     label="Email or Username"
                     placeholder="you@example.com or username"
                     key={form.key('identifier')}
@@ -92,6 +95,9 @@ export function LoginPage() {
                   />
 
                   <PasswordInput
+                    id="login-password"
+                    name="password"
+                    autoComplete="current-password"
                     label="Password"
                     placeholder="Enter your password"
                     key={form.key('password')}

@@ -12,13 +12,15 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
+import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { Ban, MessageCircle, MoreHorizontal, Search, User, UserMinus, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { useOpenDirectChat } from '@/features/chat/hooks/useChat';
 import { useBlockUser, useFriends, useUnfriend } from '@/features/friends/hooks/useFriends';
+import { useChatStore } from '@/stores/useChatStore';
 import type { FriendItem } from '@/types/friend';
 
 export function FriendList() {
@@ -32,7 +34,19 @@ export function FriendList() {
   const { data: friends = [], isLoading } = useFriends(debouncedSearch.trim() || undefined);
   const unfriendMutation = useUnfriend();
   const blockMutation = useBlockUser();
+  const openDirectMutation = useOpenDirectChat();
+  const openWindow = useChatStore((state) => state.openWindow);
+  const isMobile = useMediaQuery('(max-width: 768px)');
   const navigate = useNavigate();
+
+  const handleOpenChat = async (friendId: string) => {
+    const conv = await openDirectMutation.mutateAsync(friendId);
+    if (isMobile) {
+      navigate(`/messages?conv=${conv.id}`);
+    } else {
+      openWindow(conv.id);
+    }
+  };
 
   const handleConfirm = () => {
     if (!confirmTarget) {
@@ -53,6 +67,8 @@ export function FriendList() {
   return (
     <Stack gap="md">
       <TextInput
+        id="friend-list-search"
+        name="friendListSearch"
         placeholder="Tìm kiếm trong danh sách bạn bè..."
         leftSection={<Search size={15} />}
         value={search}
@@ -135,7 +151,7 @@ export function FriendList() {
                     </Menu.Item>
                     <Menu.Item
                       leftSection={<MessageCircle size={15} />}
-                      onClick={() => navigate('/messages')}
+                      onClick={() => void handleOpenChat(friend.id)}
                     >
                       Nhắn tin
                     </Menu.Item>

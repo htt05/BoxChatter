@@ -1,8 +1,10 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '@/api/authApi';
+import { stopSignalR } from '@/hooks/useSignalR';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useChatStore } from '@/stores/useChatStore';
 import type { ChangePasswordRequest, LoginRequest, RegisterRequest } from '@/types/auth';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 
@@ -43,11 +45,20 @@ export function useRegister() {
 
 export function useLogout() {
   const clearAuth = useAuthStore((state) => state.clearAuth);
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   return useMutation({
-    mutationFn: () => authApi.logout(),
+    mutationFn: async () => {
+      try {
+        await authApi.logout();
+      } finally {
+        await stopSignalR();
+      }
+    },
     onSettled: () => {
+      useChatStore.getState().resetChatState();
+      queryClient.clear();
       clearAuth();
       navigate('/login', { replace: true });
     },

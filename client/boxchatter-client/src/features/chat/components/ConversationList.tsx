@@ -1,0 +1,203 @@
+import { useMemo, useState } from 'react';
+import {
+  ActionIcon,
+  Badge,
+  Box,
+  Group,
+  ScrollArea,
+  SegmentedControl,
+  Skeleton,
+  Stack,
+  Text,
+  TextInput,
+  Tooltip,
+  UnstyledButton,
+} from '@mantine/core';
+import { useDebouncedValue } from '@mantine/hooks';
+import { Search, SquarePen, Users } from 'lucide-react';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import classes from '@/features/chat/components/Chat.module.css';
+import { formatLastMessagePreview } from '@/features/chat/utils/chatHelpers';
+import { formatRelativeTime } from '@/features/feed/utils/dateTime';
+import { useChatStore } from '@/stores/useChatStore';
+import type { ConversationItem } from '@/types/chat';
+
+type ConversationFilter = 'all' | 'unread' | 'group';
+
+interface ConversationListProps {
+  conversations: ConversationItem[];
+  activeConversationId: string | null;
+  currentUserId: string;
+  isLoading: boolean;
+  onSelectConversation: (conversationId: string) => void;
+  onOpenNewMessage: () => void;
+  onOpenCreateGroup: () => void;
+}
+
+export function ConversationList({
+  conversations,
+  activeConversationId,
+  currentUserId,
+  isLoading,
+  onSelectConversation,
+  onOpenNewMessage,
+  onOpenCreateGroup,
+}: ConversationListProps) {
+  const [search, setSearch] = useState('');
+  const [debouncedSearch] = useDebouncedValue(search, 200);
+  const [filter, setFilter] = useState<ConversationFilter>('all');
+  const onlineUserIds = useChatStore((state) => state.onlineUserIds);
+
+  const visibleConversations = useMemo(() => {
+    const keyword = debouncedSearch.trim().toLowerCase();
+    return conversations.filter((conv) => {
+      if (filter === 'unread' && conv.unreadCount === 0) {
+        return false;
+      }
+      if (filter === 'group' && conv.type !== 'Group') {
+        return false;
+      }
+      if (!keyword) {
+        return true;
+      }
+      return conv.displayName.toLowerCase().includes(keyword);
+    });
+  }, [conversations, debouncedSearch, filter]);
+
+  return (
+    <Box className={classes.paneConversations}>
+      <Box p="sm" pb={8}>
+        <Group justify="space-between" mb="xs">
+          <Text size="xl" fw={700}>
+            Tin nhắn
+          </Text>
+          <Group gap={6}>
+            <Tooltip label="Soạn tin nhắn mới">
+              <ActionIcon
+                variant="light"
+                size="md"
+                onClick={onOpenNewMessage}
+                aria-label="Soạn tin nhắn mới"
+              >
+                <SquarePen size={16} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Tạo nhóm chat">
+              <ActionIcon
+                variant="light"
+                size="md"
+                onClick={onOpenCreateGroup}
+                aria-label="Tạo nhóm chat"
+              >
+                <Users size={16} />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
+        </Group>
+
+        <Stack gap="xs">
+          <TextInput
+            id="conversation-search"
+            name="conversationSearch"
+            placeholder="Tìm kiếm đoạn chat..."
+            size="sm"
+            radius="xl"
+            leftSection={<Search size={15} />}
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
+
+          <SegmentedControl
+            size="xs"
+            value={filter}
+            onChange={(value) => setFilter(value as ConversationFilter)}
+            data={[
+              { label: 'Tất cả', value: 'all' },
+              { label: 'Chưa đọc', value: 'unread' },
+              { label: 'Nhóm', value: 'group' },
+            ]}
+          />
+        </Stack>
+      </Box>
+
+      <ScrollArea flex={1} px={8} pb={8}>
+        {isLoading ? (
+          <Stack gap="xs" p={4}>
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <Group key={idx} gap="sm" p={6}>
+                <Skeleton height={42} circle />
+                <Box flex={1}>
+                  <Skeleton height={13} width="65%" mb={6} />
+                  <Skeleton height={10} width="85%" />
+                </Box>
+              </Group>
+            ))}
+          </Stack>
+        ) : visibleConversations.length === 0 ? (
+          <Text size="xs" c="dimmed" ta="center" py="xl">
+            {conversations.length === 0
+              ? 'Chưa có cuộc trò chuyện nào'
+              : 'Không tìm thấy đoạn chat phù hợp'}
+          </Text>
+        ) : (
+          <Stack gap={2}>
+            {visibleConversations.map((conv) => {
+              const isActive = conv.id === activeConversationId;
+              const counterpart =
+                conv.type === 'Direct'
+                  ? conv.participants.find((p) => p.userId !== currentUserId)
+                  : null;
+              const isOnline =
+                counterpart && !conv.isBlocked
+                  ? onlineUserIds.has(counterpart.userId) || conv.isOnline
+                  : false;
+
+              return (
+                <UnstyledButton
+                  key={conv.id}
+                  className={`${classes.convItem} ${isActive ? classes.convItemActive : ''}`}
+                  onClick={() => onSelectConversation(conv.id)}
+                >
+                  <Group gap="sm" wrap="nowrap">
+                    <UserAvatar
+                      src={conv.displayAvatar}
+                      name={conv.displayName}
+                      size={42}
+                      showStatus={conv.type === 'Direct' && !conv.isBlocked}
+                      isOnline={isOnline}
+                    />
+                    <Box flex={1} style={{ minWidth: 0 }}>
+                      <Group justify="space-between" gap="xs" wrap="nowrap">
+                        <Text size="sm" fw={conv.unreadCount > 0 ? 700 : 600} truncate>
+                          {conv.displayName}
+                        </Text>
+                        <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+                          {formatRelativeTime(conv.updatedAt)}
+                        </Text>
+                      </Group>
+                      <Group justify="space-between" gap="xs" wrap="nowrap" mt={2}>
+                        <Text
+                          size="xs"
+                          c={conv.unreadCount > 0 ? undefined : 'dimmed'}
+                          fw={conv.unreadCount > 0 ? 600 : 400}
+                          truncate
+                        >
+                          {formatLastMessagePreview(conv.lastMessage, currentUserId)}
+                        </Text>
+                        {conv.unreadCount > 0 && (
+                          <Badge size="xs" circle color="blue" variant="filled">
+                            {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
+                          </Badge>
+                        )}
+                      </Group>
+                    </Box>
+                  </Group>
+                </UnstyledButton>
+              );
+            })}
+          </Stack>
+        )}
+      </ScrollArea>
+    </Box>
+  );
+}
