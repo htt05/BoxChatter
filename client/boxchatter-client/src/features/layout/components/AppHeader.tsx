@@ -167,8 +167,8 @@ export function AppHeader({
                             src={conv.displayAvatar}
                             name={conv.displayName}
                             size={34}
-                            showStatus={conv.type === 'Direct'}
-                            isOnline={conv.isOnline}
+                            showStatus={conv.type === 'Direct' && !conv.isBlocked}
+                            isOnline={!conv.isBlocked && conv.isOnline}
                           />
                           <Box flex={1} style={{ minWidth: 0 }}>
                             <Group justify="space-between" gap={4} wrap="nowrap">
