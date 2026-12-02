@@ -1,16 +1,32 @@
-import { useEffect, useRef } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 import {
   HubConnection,
   HubConnectionBuilder,
   HubConnectionState,
   LogLevel,
 } from '@microsoft/signalr';
+import { notifications as mantineNotifications } from '@mantine/notifications';
 import { type InfiniteData, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { notificationApi } from '@/api/notificationApi';
 import { friendQueryKeys } from '@/features/friends/hooks/useFriends';
+import { NotificationToastContent } from '@/features/notifications/components/NotificationToastContent';
+import {
+  applyOptimisticMarkAsRead,
+  notificationQueryKeys,
+  prependNotificationToCaches,
+  removeNotificationsFromCaches,
+  rollbackOptimisticMarkAsRead,
+} from '@/features/notifications/hooks/useNotifications';
+import { getNotificationTargetUrl } from '@/features/notifications/utils/notificationHelpers';
+import { playMessageNotificationSound } from '@/hooks/useNotificationSound';
+import { extractApiErrorMessage } from '@/utils/errorMessage';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 import type { ConversationItem, MessageItem } from '@/types/chat';
 import type { FriendItem } from '@/types/friend';
+import type { NotificationItem } from '@/types/notification';
 import type { CursorPagedResponse } from '@/types/post';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000';
@@ -118,8 +134,14 @@ export function upsertConversationInCache(
 
 export function useSignalR(): void {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
   const userId = useAuthStore((state) => state.user?.id ?? null);
   const typingTimeoutsRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
 
   useEffect(() => {
     if (!userId) {
@@ -246,6 +268,57 @@ export function useSignalR(): void {
       if (!foundConversation) {
         void queryClient.invalidateQueries({ queryKey: ['conversations'] });
       }
+
+      if (message.sender.id !== currentUserId) {
+        playMessageNotificationSound();
+      }
+    });
+
+    connection.on('ReceiveNotification', (incoming: NotificationItem) => {
+      const { incremented, listCacheMissing } = prependNotificationToCaches(queryClient, incoming);
+      if (listCacheMissing) {
+        void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount });
+      }
+      if (
+        !useNotificationStore.getState().isBellPopoverOpen &&
+        (incremented || !incoming.isRead)
+      ) {
+        const toastId = `notif-${incoming.id}`;
+        mantineNotifications.show({
+          id: toastId,
+          position: 'bottom-left',
+          autoClose: 5000,
+          withBorder: true,
+          message: createElement(NotificationToastContent, {
+            notification: incoming,
+            onClick: () => {
+              mantineNotifications.hide(toastId);
+              if (!incoming.isRead) {
+                const rollbackContext = applyOptimisticMarkAsRead(queryClient, incoming.id);
+                void notificationApi
+                  .markAsRead(incoming.id)
+                  .then((res) => {
+                    queryClient.setQueryData(notificationQueryKeys.unreadCount, res);
+                    void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all });
+                  })
+                  .catch((error) => {
+                    rollbackOptimisticMarkAsRead(queryClient, rollbackContext);
+                    mantineNotifications.show({
+                      title: 'Không thể cập nhật thông báo',
+                      message: extractApiErrorMessage(error, 'Vui lòng thử lại.'),
+                      color: 'red',
+                    });
+                  });
+              }
+              navigateRef.current(getNotificationTargetUrl(incoming));
+            },
+          }),
+        });
+      }
+    });
+
+    connection.on('NotificationsRemoved', (removedIds: string[], unreadCount: number) => {
+      removeNotificationsFromCaches(queryClient, removedIds, unreadCount);
     });
 
     connection.on('MessageDeleted', (conversationId: string, messageId: string) => {
@@ -360,6 +433,7 @@ export function useSignalR(): void {
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
       void queryClient.invalidateQueries({ queryKey: friendQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['messages'] });
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all });
     });
 
     connection.onreconnecting(() => {

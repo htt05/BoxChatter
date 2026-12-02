@@ -1,0 +1,98 @@
+.bellWrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Invisible hover bridge so moving pointer from bell icon to dropdown never drops hover */
+.popoverDropdown {
+  position: relative;
+  width: 360px;
+  max-width: calc(100vw - 20px);
+}
+
+.popoverDropdown::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  left: 0;
+  right: 0;
+  height: 12px;
+}
+
+.notifRow {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--mantine-radius-md);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.notifRow:hover {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+
+.notifRowUnread {
+  background-color: light-dark(rgba(34, 139, 230, 0.07), rgba(34, 139, 230, 0.14));
+}
+
+.notifRowUnread:hover {
+  background-color: light-dark(rgba(34, 139, 230, 0.13), rgba(34, 139, 230, 0.22));
+}
+
+.avatarBox {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.typeBadge {
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  color: var(--mantine-color-white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--mantine-color-body);
+}
+
+.typeLike {
+  background-color: var(--mantine-color-red-6);
+}
+
+.typeComment {
+  background-color: var(--mantine-color-green-6);
+}
+
+.typeReply {
+  background-color: var(--mantine-color-teal-6);
+}
+
+.typeFriendRequest {
+  background-color: var(--mantine-color-blue-6);
+}
+
+.typeFriendAccepted {
+  background-color: var(--mantine-color-indigo-6);
+}
+
+.unreadDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: var(--mantine-color-blue-6);
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+@media (max-width: 575px) {
+  .popoverDropdown {
+    width: calc(100vw - 20px);
+  }
+}

@@ -3,6 +3,7 @@ import {
   type InfiniteData,
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
@@ -67,6 +68,14 @@ export function useUserPosts(userId: string, enabled = true) {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.nextCursor ?? null) : undefined),
     enabled: Boolean(userId) && enabled,
+  });
+}
+
+export function usePostDetail(postId: string, enabled = true) {
+  return useQuery({
+    queryKey: postQueryKeys.detail(postId),
+    queryFn: () => postApi.getPostById(postId),
+    enabled: Boolean(postId) && enabled,
   });
 }
 

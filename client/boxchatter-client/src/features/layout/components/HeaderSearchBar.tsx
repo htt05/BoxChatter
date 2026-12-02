@@ -67,8 +67,20 @@ export function HeaderSearchBar() {
   };
 
   return (
-    <Box ref={containerRef} pos="relative" w={{ base: 180, sm: 260, md: 300 }}>
-      <Popover opened={opened && query.trim().length > 0} position="bottom-start" width={360} shadow="md">
+    <Box
+      ref={containerRef}
+      pos="relative"
+      flex={{ base: 1, sm: 'initial' }}
+      miw={110}
+      w={{ base: '100%', sm: 260, md: 300 }}
+      maw={{ base: 220, sm: 260, md: 300 }}
+    >
+      <Popover
+        opened={opened && query.trim().length > 0}
+        position="bottom-start"
+        width="auto"
+        shadow="md"
+      >
         <Popover.Target>
           <TextInput
             id="header-global-search"
@@ -110,7 +122,7 @@ export function HeaderSearchBar() {
           />
         </Popover.Target>
 
-        <Popover.Dropdown p="xs">
+        <Popover.Dropdown p="xs" w={{ base: 'calc(100vw - 24px)', sm: 360 }}>
           <Stack gap="xs">
             <Group justify="space-between" px={4}>
               <Text size="xs" fw={600} c="dimmed">

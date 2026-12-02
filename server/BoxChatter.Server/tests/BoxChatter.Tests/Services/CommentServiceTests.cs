@@ -18,6 +18,7 @@ namespace BoxChatter.Tests.Services
         private readonly Mock<ICommentRepository> _commentRepositoryMock = new();
         private readonly Mock<IPostRepository> _postRepositoryMock = new();
         private readonly Mock<IFriendshipRepository> _friendshipRepositoryMock = new();
+        private readonly Mock<INotificationService> _notificationServiceMock = new();
         private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
         private readonly CommentService _sut;
 
@@ -30,6 +31,7 @@ namespace BoxChatter.Tests.Services
                 _commentRepositoryMock.Object,
                 _postRepositoryMock.Object,
                 _friendshipRepositoryMock.Object,
+                _notificationServiceMock.Object,
                 _unitOfWorkMock.Object);
         }
 
@@ -148,6 +150,72 @@ namespace BoxChatter.Tests.Services
             // Assert
             await act.Should().ThrowAsync<AppException>()
                 .Where(ex => ex.StatusCode == 403);
+        }
+
+        [Fact]
+        public async Task CreateCommentAsync_ReplyByCToBsCommentOnAsPost_ShouldNotifyBWithCommentReplyAndAWithComment()
+        {
+            // Arrange
+            var userA = Guid.NewGuid();
+            var userB = Guid.NewGuid();
+            var userC = Guid.NewGuid();
+            var postId = Guid.NewGuid();
+            var rootCommentId = Guid.NewGuid();
+
+            _postRepositoryMock
+                .Setup(r => r.GetByIdAsync(postId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Post { Id = postId, UserId = userA, Privacy = PostPrivacy.Public });
+
+            _commentRepositoryMock
+                .Setup(r => r.GetByIdAsync(rootCommentId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Comment
+                {
+                    Id = rootCommentId,
+                    PostId = postId,
+                    UserId = userB,
+                    ParentCommentId = null,
+                    Content = "Root comment by B"
+                });
+
+            _commentRepositoryMock
+                .Setup(r => r.GetCommentResponseByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Guid id, CancellationToken _) => new CommentResponse
+                {
+                    Id = id,
+                    PostId = postId,
+                    ParentCommentId = rootCommentId,
+                    Content = "Reply by C"
+                });
+
+            var request = new CreateCommentRequest
+            {
+                Content = "Reply by C",
+                ParentCommentId = rootCommentId
+            };
+
+            // Act
+            var created = await _sut.CreateCommentAsync(userC, postId, request);
+
+            // Assert
+            _notificationServiceMock.Verify(
+                n => n.CreateAndNotifyAsync(
+                    userB,
+                    userC,
+                    NotificationType.CommentReply,
+                    postId,
+                    created.Id,
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+
+            _notificationServiceMock.Verify(
+                n => n.CreateAndNotifyAsync(
+                    userA,
+                    userC,
+                    NotificationType.Comment,
+                    postId,
+                    created.Id,
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
         }
     }
 }

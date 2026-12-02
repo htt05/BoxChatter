@@ -68,6 +68,11 @@ namespace BoxChatter.Infrastructure.Data
         public DbSet<Message> Messages => Set<Message>();
 
         /// <summary>
+        /// Gets or sets the notifications table.
+        /// </summary>
+        public DbSet<Notification> Notifications => Set<Notification>();
+
+        /// <summary>
         /// Configures entity mappings by scanning the Infrastructure assembly for configurations.
         /// </summary>
         /// <param name="modelBuilder">The builder used to construct the EF Core model.</param>
