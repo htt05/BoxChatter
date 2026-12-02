@@ -205,4 +205,29 @@ describe('NotificationBell', () => {
     fireEvent.click(bellButton);
     expect(await screen.findByText('Chưa có thông báo nào')).toBeInTheDocument();
   });
+
+  it('stays open when interacting inside dropdown and closes on outside click (SYS-BUG-01)', async () => {
+    vi.mocked(notificationApi.getUnreadCount).mockResolvedValue({ unreadCount: 1 });
+    vi.mocked(notificationApi.getNotifications).mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+      unreadCount: 1,
+    });
+
+    renderNotificationBell();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+    expect(await screen.findByText('Chưa có thông báo nào')).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByText('Chưa đọc'));
+    fireEvent.click(screen.getByText('Chưa đọc'));
+
+    expect(await screen.findByText('Bạn đã đọc hết thông báo!')).toBeInTheDocument();
+
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => {
+      expect(screen.queryByText('Bạn đã đọc hết thông báo!')).not.toBeInTheDocument();
+    });
+  });
 });

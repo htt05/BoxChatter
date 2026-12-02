@@ -207,6 +207,8 @@ function EditProfileForm({
         </Box>
 
         <TextInput
+          id="profile-fullname"
+          name="fullName"
           label="Họ và tên"
           placeholder="Nhập họ và tên hiển thị"
           withAsterisk
@@ -215,6 +217,8 @@ function EditProfileForm({
         />
 
         <Textarea
+          id="profile-bio"
+          name="bio"
           label="Tiểu sử (Bio)"
           placeholder="Giới thiệu đôi nét về bạn..."
           minRows={3}

@@ -16,7 +16,7 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
-import { useClickOutside, useIntersection, useMediaQuery } from '@mantine/hooks';
+import { useIntersection, useMediaQuery } from '@mantine/hooks';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import classes from '@/features/notifications/components/NotificationBell.module.css';
@@ -49,8 +49,6 @@ export function NotificationBell() {
     openSourceRef.current = null;
     setOpened(false);
   };
-
-  const wrapperRef = useClickOutside(closePopover);
 
   const { data: unreadCountData } = useUnreadNotificationCount();
   const unreadCount = unreadCountData?.unreadCount ?? 0;
@@ -147,19 +145,24 @@ export function NotificationBell() {
 
   return (
     <Box
-      ref={wrapperRef}
       className={classes.bellWrapper}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       <Popover
         opened={opened}
-        onChange={setOpened}
+        onChange={(nextOpened) => {
+          if (nextOpened) {
+            setOpened(true);
+          } else {
+            closePopover();
+          }
+        }}
         position="bottom-end"
+        floatingStrategy="fixed"
         shadow="md"
-        width="auto"
+        width={360}
         offset={8}
-        closeOnClickOutside={false}
       >
         <Popover.Target>
           <Tooltip label="Thông báo" disabled={opened}>

@@ -5,8 +5,6 @@
 
 /* Invisible hover bridge so moving pointer from bell icon to dropdown never drops hover */
 .popoverDropdown {
-  position: relative;
-  width: 360px;
   max-width: calc(100vw - 20px);
 }
 
@@ -89,10 +87,4 @@
   background-color: var(--mantine-color-blue-6);
   flex-shrink: 0;
   margin-top: 6px;
-}
-
-@media (max-width: 575px) {
-  .popoverDropdown {
-    width: calc(100vw - 20px);
-  }
 }

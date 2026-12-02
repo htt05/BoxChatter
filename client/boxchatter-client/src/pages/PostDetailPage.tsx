@@ -51,6 +51,7 @@ export function PostDetailPage() {
           post={post}
           initialCommentsOpened
           highlightCommentId={highlightCommentId}
+          onDeleted={() => navigate('/', { replace: true })}
         />
       )}
     </Stack>

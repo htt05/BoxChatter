@@ -6,7 +6,7 @@ import {
   LogLevel,
 } from '@microsoft/signalr';
 import { notifications as mantineNotifications } from '@mantine/notifications';
-import { type InfiniteData, useQueryClient } from '@tanstack/react-query';
+import { type InfiniteData, type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { notificationApi } from '@/api/notificationApi';
 import { friendQueryKeys } from '@/features/friends/hooks/useFriends';
@@ -19,6 +19,7 @@ import {
   rollbackOptimisticMarkAsRead,
 } from '@/features/notifications/hooks/useNotifications';
 import { getNotificationTargetUrl } from '@/features/notifications/utils/notificationHelpers';
+import { userQueryKeys } from '@/features/profile/hooks/useProfile';
 import { playMessageNotificationSound } from '@/hooks/useNotificationSound';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -26,7 +27,7 @@ import { useChatStore } from '@/stores/useChatStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import type { ConversationItem, MessageItem } from '@/types/chat';
 import type { FriendItem } from '@/types/friend';
-import type { NotificationItem } from '@/types/notification';
+import type { NotificationItem, NotificationPagedResponse } from '@/types/notification';
 import type { CursorPagedResponse } from '@/types/post';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000';
@@ -130,6 +131,76 @@ export function upsertConversationInCache(
       (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
     );
   });
+}
+
+function invalidateFriendAndProfileCaches(
+  queryClient: QueryClient,
+  currentUserId: string | null | undefined,
+  actorUserId?: string,
+): void {
+  void queryClient.invalidateQueries({ queryKey: friendQueryKeys.all });
+  void queryClient.invalidateQueries({ queryKey: ['users', 'search'] });
+  if (actorUserId) {
+    void queryClient.invalidateQueries({ queryKey: userQueryKeys.profile(actorUserId) });
+    void queryClient.invalidateQueries({ queryKey: userQueryKeys.friends(actorUserId) });
+  }
+  if (currentUserId) {
+    void queryClient.invalidateQueries({ queryKey: userQueryKeys.profile(currentUserId) });
+    void queryClient.invalidateQueries({ queryKey: userQueryKeys.friends(currentUserId) });
+  }
+}
+
+export function syncCachesForIncomingNotification(
+  queryClient: QueryClient,
+  incoming: NotificationItem,
+  currentUserId: string | null | undefined,
+): { incremented: boolean; listCacheMissing: boolean } {
+  const result = prependNotificationToCaches(queryClient, incoming);
+  if (result.listCacheMissing) {
+    void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount });
+  }
+
+  if (incoming.type === 'FriendRequest' || incoming.type === 'FriendAccepted') {
+    invalidateFriendAndProfileCaches(queryClient, currentUserId, incoming.actor.id);
+  }
+
+  return result;
+}
+
+export function syncCachesForRemovedNotifications(
+  queryClient: QueryClient,
+  removedIds: string[],
+  unreadCount: number,
+  currentUserId: string | null | undefined,
+): void {
+  const removedSet = new Set(removedIds);
+  const cachedItems = [
+    ...(queryClient.getQueryData<InfiniteData<NotificationPagedResponse>>(
+      notificationQueryKeys.list('all'),
+    )?.pages.flatMap((page) => page.items) ?? []),
+    ...(queryClient.getQueryData<InfiniteData<NotificationPagedResponse>>(
+      notificationQueryKeys.list('unread'),
+    )?.pages.flatMap((page) => page.items) ?? []),
+  ];
+
+  const removedFriendRequestActors = new Set(
+    cachedItems
+      .filter((item) => removedSet.has(item.id) && item.type === 'FriendRequest')
+      .map((item) => item.actor.id),
+  );
+
+  removeNotificationsFromCaches(queryClient, removedIds, unreadCount);
+
+  if (removedFriendRequestActors.size > 0) {
+    void queryClient.invalidateQueries({ queryKey: friendQueryKeys.requests('received') });
+    void queryClient.invalidateQueries({ queryKey: ['users', 'search'] });
+    for (const actorId of removedFriendRequestActors) {
+      void queryClient.invalidateQueries({ queryKey: userQueryKeys.profile(actorId) });
+    }
+    if (currentUserId) {
+      void queryClient.invalidateQueries({ queryKey: userQueryKeys.profile(currentUserId) });
+    }
+  }
 }
 
 export function useSignalR(): void {
@@ -275,10 +346,7 @@ export function useSignalR(): void {
     });
 
     connection.on('ReceiveNotification', (incoming: NotificationItem) => {
-      const { incremented, listCacheMissing } = prependNotificationToCaches(queryClient, incoming);
-      if (listCacheMissing) {
-        void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount });
-      }
+      const { incremented } = syncCachesForIncomingNotification(queryClient, incoming, userId);
       if (
         !useNotificationStore.getState().isBellPopoverOpen &&
         (incremented || !incoming.isRead)
@@ -318,7 +386,7 @@ export function useSignalR(): void {
     });
 
     connection.on('NotificationsRemoved', (removedIds: string[], unreadCount: number) => {
-      removeNotificationsFromCaches(queryClient, removedIds, unreadCount);
+      syncCachesForRemovedNotifications(queryClient, removedIds, unreadCount, userId);
     });
 
     connection.on('MessageDeleted', (conversationId: string, messageId: string) => {

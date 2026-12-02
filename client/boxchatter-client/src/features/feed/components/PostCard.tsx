@@ -32,6 +32,7 @@ interface PostCardProps {
   post: PostItem;
   initialCommentsOpened?: boolean;
   highlightCommentId?: string | null;
+  onDeleted?: () => void;
 }
 
 function renderPrivacyBadge(privacy: PostPrivacy) {
@@ -61,6 +62,7 @@ export function PostCard({
   post,
   initialCommentsOpened = false,
   highlightCommentId = null,
+  onDeleted,
 }: PostCardProps) {
   const navigate = useNavigate();
   const currentUserId = useAuthStore((state) => state.user?.id);
@@ -233,7 +235,12 @@ export function PostCard({
         confirmColor="red"
         loading={deleteMutation.isPending}
         onConfirm={() => {
-          deleteMutation.mutate(post.id, { onSuccess: () => closeDelete() });
+          deleteMutation.mutate(post.id, {
+            onSuccess: () => {
+              closeDelete();
+              onDeleted?.();
+            },
+          });
         }}
       />
 
