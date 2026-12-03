@@ -85,7 +85,8 @@ namespace BoxChatter.Infrastructure.Repositories
                     Id = m.Sender.Id,
                     Username = m.Sender.Username,
                     FullName = m.Sender.FullName,
-                    AvatarUrl = m.Sender.AvatarUrl
+                    AvatarUrl = m.Sender.AvatarUrl,
+                    IsBot = m.Sender.IsBot
                 },
                 Content = m.IsDeleted ? null : m.Content,
                 MediaUrl = m.IsDeleted ? null : m.MediaUrl,

@@ -188,7 +188,7 @@ namespace BoxChatter.Infrastructure.Repositories
 
             var candidates = await _appDbContext.Users
                 .AsNoTracking()
-                .Where(u => u.Id != currentUserId)
+                .Where(u => u.Id != currentUserId && !u.IsBot)
                 .Where(u => !DbSet.Any(f =>
                     (f.RequesterId == currentUserId && f.AddresseeId == u.Id)
                     || (f.RequesterId == u.Id && f.AddresseeId == currentUserId)))

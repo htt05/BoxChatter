@@ -109,6 +109,48 @@ namespace BoxChatter.API.Controllers
         }
 
         /// <summary>
+        /// Retrieves the public profile of the BoxChatter AI assistant.
+        /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>The AI bot profile if enabled and seeded; otherwise 404.</returns>
+        [HttpGet("ai-bot")]
+        [ProducesResponseType(typeof(UserSummaryResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<UserSummaryResponse>> GetAiBotProfile(CancellationToken cancellationToken)
+        {
+            var bot = await _conversationService.GetAiBotProfileAsync(cancellationToken);
+            if (bot is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(bot);
+        }
+
+        /// <summary>
+        /// Gets an existing direct conversation with the BoxChatter AI bot or creates a new one.
+        /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>The direct conversation with BoxChatter AI.</returns>
+        [HttpPost("ai-bot")]
+        [ProducesResponseType(typeof(ConversationResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ConversationResponse), StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+        public async Task<ActionResult<ConversationResponse>> GetOrCreateAiBotConversation(
+            CancellationToken cancellationToken)
+        {
+            var currentUserId = User.GetCurrentUserId();
+            var (conversation, isCreated) = await _conversationService.GetOrCreateAiBotConversationAsync(
+                currentUserId,
+                cancellationToken);
+
+            return isCreated
+                ? StatusCode(StatusCodes.Status201Created, conversation)
+                : Ok(conversation);
+        }
+
+        /// <summary>
         /// Creates a new group conversation with at least 3 total participants.
         /// </summary>
         /// <param name="request">The group creation payload.</param>

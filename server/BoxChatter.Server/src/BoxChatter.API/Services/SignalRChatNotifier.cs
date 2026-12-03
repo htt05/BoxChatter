@@ -138,6 +138,54 @@ namespace BoxChatter.API.Services
                 .SendAsync("UserOffline", userId, lastSeen, cancellationToken);
         }
 
+        /// <inheritdoc />
+        public async Task NotifyAiStreamStartAsync(
+            Guid userId,
+            Guid conversationId,
+            Guid tempMessageId,
+            Guid botUserId,
+            CancellationToken cancellationToken = default)
+        {
+            await _hubContext.Clients.Group(ChatterHub.GetUserGroup(userId))
+                .SendAsync("AiStreamStart", conversationId, tempMessageId, botUserId, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task NotifyAiChunkAsync(
+            Guid userId,
+            Guid conversationId,
+            Guid tempMessageId,
+            string chunk,
+            CancellationToken cancellationToken = default)
+        {
+            await _hubContext.Clients.Group(ChatterHub.GetUserGroup(userId))
+                .SendAsync("ReceiveAiChunk", conversationId, tempMessageId, chunk, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task NotifyAiStreamEndAsync(
+            Guid userId,
+            Guid conversationId,
+            Guid tempMessageId,
+            MessageResponse savedMessage,
+            CancellationToken cancellationToken = default)
+        {
+            await _hubContext.Clients.Group(ChatterHub.GetUserGroup(userId))
+                .SendAsync("AiStreamEnd", conversationId, tempMessageId, savedMessage, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task NotifyAiStreamErrorAsync(
+            Guid userId,
+            Guid conversationId,
+            Guid tempMessageId,
+            string errorMessage,
+            CancellationToken cancellationToken = default)
+        {
+            await _hubContext.Clients.Group(ChatterHub.GetUserGroup(userId))
+                .SendAsync("AiStreamError", conversationId, tempMessageId, errorMessage, cancellationToken);
+        }
+
         private static List<string> ToUserGroups(IEnumerable<Guid> userIds)
         {
             return userIds

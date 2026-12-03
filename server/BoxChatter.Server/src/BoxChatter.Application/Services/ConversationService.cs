@@ -2,9 +2,12 @@ using BoxChatter.Application.Helpers;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Application.Models.Requests;
 using BoxChatter.Application.Models.Responses;
+using BoxChatter.Application.Models.Settings;
 using BoxChatter.Domain.Entities;
 using BoxChatter.Domain.Enums;
 using BoxChatter.Domain.Exceptions;
+using Mapster;
+using Microsoft.Extensions.Options;
 
 namespace BoxChatter.Application.Services
 {
@@ -20,6 +23,7 @@ namespace BoxChatter.Application.Services
         private readonly IPresenceTracker _presenceTracker;
         private readonly IChatNotifier _chatNotifier;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly AiSettings _aiSettings;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ConversationService"/> class.
@@ -31,7 +35,8 @@ namespace BoxChatter.Application.Services
             IFriendshipRepository friendshipRepository,
             IPresenceTracker presenceTracker,
             IChatNotifier chatNotifier,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            IOptions<AiSettings>? aiSettings = null)
         {
             _conversationRepository = conversationRepository;
             _messageRepository = messageRepository;
@@ -40,6 +45,7 @@ namespace BoxChatter.Application.Services
             _presenceTracker = presenceTracker;
             _chatNotifier = chatNotifier;
             _unitOfWork = unitOfWork;
+            _aiSettings = aiSettings?.Value ?? new AiSettings();
         }
 
         /// <inheritdoc />
@@ -636,7 +642,7 @@ namespace BoxChatter.Application.Services
             {
                 foreach (var participant in conversation.Participants)
                 {
-                    participant.IsOnline = onlineUserSet.Contains(participant.UserId);
+                    participant.IsOnline = participant.IsBot || onlineUserSet.Contains(participant.UserId);
                 }
 
                 if (conversation.Type != ConversationType.Direct)
@@ -658,8 +664,44 @@ namespace BoxChatter.Application.Services
 
                 conversation.IsBlocked = false;
                 conversation.BlockedByMe = false;
-                conversation.IsOnline = counterpart?.IsOnline ?? false;
+                conversation.IsOnline = (counterpart?.IsBot ?? false) || (counterpart?.IsOnline ?? false);
+                conversation.IsBot = counterpart?.IsBot ?? false;
             }
+        }
+
+        /// <inheritdoc />
+        public async Task<UserSummaryResponse?> GetAiBotProfileAsync(CancellationToken cancellationToken = default)
+        {
+            if (!_aiSettings.Enabled)
+            {
+                return null;
+            }
+
+            var botUser = await _userRepository.GetByIdAsync(_aiSettings.BotUserId, cancellationToken);
+            if (botUser is null || !botUser.IsBot)
+            {
+                return null;
+            }
+
+            var dto = botUser.Adapt<UserSummaryResponse>();
+            dto.IsOnline = true;
+            return dto;
+        }
+
+        /// <inheritdoc />
+        public async Task<(ConversationResponse Conversation, bool IsCreated)> GetOrCreateAiBotConversationAsync(
+            Guid currentUserId,
+            CancellationToken cancellationToken = default)
+        {
+            if (!_aiSettings.Enabled)
+            {
+                throw new AppException("Trợ lý AI hiện đang tạm ngưng hoạt động.", 503);
+            }
+
+            return await GetOrCreateDirectConversationAsync(
+                currentUserId,
+                _aiSettings.BotUserId,
+                cancellationToken);
         }
     }
 }

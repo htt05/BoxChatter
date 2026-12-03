@@ -109,7 +109,7 @@ namespace BoxChatter.Application.Services
                 ? await _userRepository.GetByEmailAsync(normalizedIdentifier, cancellationToken)
                 : await _userRepository.GetByUsernameAsync(normalizedIdentifier, cancellationToken);
 
-            if (user is null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
+            if (user is null || user.IsBot || !_passwordHasher.Verify(request.Password, user.PasswordHash))
             {
                 throw new AppException("Invalid email/username or password.", 401);
             }

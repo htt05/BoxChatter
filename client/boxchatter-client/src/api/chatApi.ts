@@ -1,5 +1,6 @@
 import { axiosClient } from '@/api/axiosClient';
 import type {
+  AiBotProfile,
   ConversationItem,
   CreateGroupConversationRequest,
   MessageItem,
@@ -23,6 +24,20 @@ export const chatApi = {
     const { data } = await axiosClient.post<ConversationItem>(
       `/api/conversations/direct/${targetUserId}`,
     );
+    return data;
+  },
+
+  async getAiBotProfile(): Promise<AiBotProfile | null> {
+    try {
+      const { data } = await axiosClient.get<AiBotProfile>('/api/conversations/ai-bot');
+      return data;
+    } catch {
+      return null;
+    }
+  },
+
+  async getOrCreateAiBotConversation(): Promise<ConversationItem> {
+    const { data } = await axiosClient.post<ConversationItem>('/api/conversations/ai-bot');
     return data;
   },
 

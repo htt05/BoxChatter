@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Box, Button, Center, Group, Loader, Stack, Text } from '@mantine/core';
 import { useIntersection } from '@mantine/hooks';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown, Sparkles } from 'lucide-react';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
+import { MarkdownMessage } from '@/features/chat/components/MarkdownMessage';
 import { MessageBubble } from '@/features/chat/components/MessageBubble';
 import { ImageLightboxModal } from '@/features/profile/components/ImageLightboxModal';
+import { useChatStore } from '@/stores/useChatStore';
 import type { ConversationItem, MessageItem } from '@/types/chat';
 
 interface MessageListProps {
@@ -44,6 +47,11 @@ export function MessageList({
 
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [lightboxImage, setLightboxImage] = useState<{ url: string; title?: string } | null>(null);
+  const aiStream = useChatStore((state) => state.aiStreams[conversation.id]);
+  const botParticipant = useMemo(
+    () => conversation.participants.find((p) => p.isBot),
+    [conversation.participants],
+  );
 
   const setViewportNode = useCallback((node: HTMLDivElement | null) => {
     viewportRef.current = node;
@@ -190,6 +198,17 @@ export function MessageList({
     }
   }, [currentUserId, orderedMessages, triggerMarkReadIfNeeded]);
 
+  useEffect(() => {
+    if (!aiStream?.isStreaming && !aiStream?.error) {
+      return;
+    }
+
+    const el = viewportRef.current;
+    if (el && isNearBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [aiStream?.content, aiStream?.error, aiStream?.isStreaming]);
+
   const handleScroll = () => {
     const el = viewportRef.current;
     if (!el) {
@@ -266,6 +285,55 @@ export function MessageList({
                 : `${typingNames.length} người đang nhập...`}
             </Text>
           </Group>
+        )}
+
+        {aiStream?.isStreaming && (
+          <Box className={`${classes.messageRow} ${classes.messageRowIncoming}`}>
+            <UserAvatar
+              src={botParticipant?.avatarUrl}
+              name={botParticipant?.fullName ?? 'BoxChatter AI'}
+              size={28}
+            />
+            <Box className={classes.messageContentCol}>
+              {aiStream.content ? (
+                <Box className={`${classes.messageBubble} ${classes.messageBubbleIncoming}`}>
+                  <MarkdownMessage content={aiStream.content} />
+                </Box>
+              ) : (
+                <Group gap="xs" mt={2} align="center">
+                  <Box className={classes.typingBubble}>
+                    <span className={classes.typingDot} />
+                    <span className={classes.typingDot} />
+                    <span className={classes.typingDot} />
+                  </Box>
+                  <Group gap={4}>
+                    <Sparkles size={12} />
+                    <Text size="xs" c="dimmed" fs="italic">
+                      BoxChatter AI đang trả lời...
+                    </Text>
+                  </Group>
+                </Group>
+              )}
+            </Box>
+          </Box>
+        )}
+
+        {aiStream?.error && (
+          <Box py={4} style={{ alignSelf: 'center' }}>
+            <Text
+              size="xs"
+              c="orange"
+              px="sm"
+              py={4}
+              bg="var(--mantine-color-body)"
+              style={{
+                borderRadius: 'var(--mantine-radius-xl)',
+                border: '1px solid var(--mantine-color-orange-4)',
+              }}
+            >
+              {aiStream.error}
+            </Text>
+          </Box>
         )}
 
         {showNewMessagesBadge && (

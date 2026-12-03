@@ -11,9 +11,9 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
-import { Search } from 'lucide-react';
+import { Search, Sparkles } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
-import { useOpenDirectChat } from '@/features/chat/hooks/useChat';
+import { useAiBotProfile, useOpenAiBotChat, useOpenDirectChat } from '@/features/chat/hooks/useChat';
 import { useFriends } from '@/features/friends/hooks/useFriends';
 import classes from '@/features/layout/components/MainLayout.module.css';
 import { useChatStore } from '@/stores/useChatStore';
@@ -21,9 +21,11 @@ import { useChatStore } from '@/stores/useChatStore';
 export function ContactsAside() {
   const [filter, setFilter] = useState('');
   const { data: friends = [], isLoading } = useFriends();
+  const { data: aiBot } = useAiBotProfile();
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);
   const openWindow = useChatStore((state) => state.openWindow);
   const openDirectMutation = useOpenDirectChat();
+  const openAiBotMutation = useOpenAiBotChat();
 
   const normalized = filter.trim().toLowerCase();
   const friendsWithPresence = friends.map((friend) => ({
@@ -45,6 +47,11 @@ export function ContactsAside() {
 
   const handleOpenChat = async (friendId: string) => {
     const conversation = await openDirectMutation.mutateAsync(friendId);
+    openWindow(conversation.id);
+  };
+
+  const handleOpenAiBot = async () => {
+    const conversation = await openAiBotMutation.mutateAsync();
     openWindow(conversation.id);
   };
 
@@ -71,6 +78,42 @@ export function ContactsAside() {
         />
 
         <ScrollArea flex={1} offsetScrollbars>
+          {aiBot && !normalized && (
+            <UnstyledButton
+              className={classes.contactRow}
+              onClick={() => void handleOpenAiBot()}
+              mb={4}
+            >
+              <Group gap="sm" wrap="nowrap">
+                <UserAvatar
+                  src={aiBot.avatarUrl}
+                  name={aiBot.fullName}
+                  size={34}
+                  showStatus
+                  isOnline
+                />
+                <Box flex={1} style={{ minWidth: 0 }}>
+                  <Group gap={6} wrap="nowrap">
+                    <Text size="sm" fw={600} truncate>
+                      {aiBot.fullName}
+                    </Text>
+                    <Badge
+                      size="xs"
+                      variant="light"
+                      color="violet"
+                      leftSection={<Sparkles size={10} />}
+                    >
+                      AI
+                    </Badge>
+                  </Group>
+                  <Text size="xs" c="dimmed" truncate>
+                    Trợ lý AI thông minh
+                  </Text>
+                </Box>
+              </Group>
+            </UnstyledButton>
+          )}
+
           {isLoading ? (
             <Stack gap="xs">
               {Array.from({ length: 5 }).map((_, index) => (
