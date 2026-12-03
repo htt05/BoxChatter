@@ -91,5 +91,65 @@ namespace BoxChatter.Application.Interfaces
             Guid userId,
             DateTime lastSeen,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Notifies a user that the AI assistant has started generating a streaming reply.
+        /// </summary>
+        /// <param name="userId">The target user identifier.</param>
+        /// <param name="conversationId">The conversation identifier.</param>
+        /// <param name="tempMessageId">A temporary client-side identifier for the streaming message.</param>
+        /// <param name="botUserId">The AI bot user identifier.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        Task NotifyAiStreamStartAsync(
+            Guid userId,
+            Guid conversationId,
+            Guid tempMessageId,
+            Guid botUserId,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sends a newly generated text chunk from the AI assistant to the user.
+        /// </summary>
+        /// <param name="userId">The target user identifier.</param>
+        /// <param name="conversationId">The conversation identifier.</param>
+        /// <param name="tempMessageId">The temporary streaming message identifier.</param>
+        /// <param name="chunk">The incremental text chunk.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        Task NotifyAiChunkAsync(
+            Guid userId,
+            Guid conversationId,
+            Guid tempMessageId,
+            string chunk,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Notifies the user that the AI response has finished and been persisted to the database.
+        /// </summary>
+        /// <param name="userId">The target user identifier.</param>
+        /// <param name="conversationId">The conversation identifier.</param>
+        /// <param name="tempMessageId">The temporary streaming message identifier.</param>
+        /// <param name="savedMessage">The persisted message DTO.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        Task NotifyAiStreamEndAsync(
+            Guid userId,
+            Guid conversationId,
+            Guid tempMessageId,
+            MessageResponse savedMessage,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Notifies the user that the AI response failed due to rate limits, timeout, or provider errors.
+        /// </summary>
+        /// <param name="userId">The target user identifier.</param>
+        /// <param name="conversationId">The conversation identifier.</param>
+        /// <param name="tempMessageId">The temporary streaming message identifier.</param>
+        /// <param name="errorMessage">A user-friendly error message.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        Task NotifyAiStreamErrorAsync(
+            Guid userId,
+            Guid conversationId,
+            Guid tempMessageId,
+            string errorMessage,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { AiStreamingState } from '@/types/chat';
 
 const MAX_OPEN_POPUP_WINDOWS = 3;
 const CHAT_THEMES_STORAGE_KEY = 'boxchatter_chat_themes';
@@ -51,6 +52,7 @@ interface ChatState {
   lastSeenByUserId: Record<string, string>;
   themeColors: Record<string, string>;
   isSignalRConnected: boolean;
+  aiStreams: Record<string, AiStreamingState>;
 
   setActiveConversation: (conversationId: string | null) => void;
   openWindow: (conversationId: string) => void;
@@ -63,6 +65,11 @@ interface ChatState {
   syncOnlineUsers: (onlineIds: string[], knownIds?: string[]) => void;
   setThemeColor: (conversationId: string, hexColor: string) => void;
   setSignalRConnected: (connected: boolean) => void;
+  startAiStream: (conversationId: string, tempMessageId: string, botUserId: string) => void;
+  appendAiChunk: (conversationId: string, tempMessageId: string, chunk: string) => void;
+  endAiStream: (conversationId: string, tempMessageId: string) => void;
+  failAiStream: (conversationId: string, tempMessageId: string, errorMessage: string) => void;
+  clearAiStreamError: (conversationId: string) => void;
   resetChatState: () => void;
 }
 
@@ -75,6 +82,7 @@ export const useChatStore = create<ChatState>((set) => ({
   lastSeenByUserId: {},
   themeColors: loadStoredThemes(),
   isSignalRConnected: false,
+  aiStreams: {},
 
   setActiveConversation: (conversationId) =>
     set({
@@ -232,6 +240,78 @@ export const useChatStore = create<ChatState>((set) => ({
       isSignalRConnected: connected,
     }),
 
+  startAiStream: (conversationId, tempMessageId, botUserId) =>
+    set((state) => ({
+      aiStreams: {
+        ...state.aiStreams,
+        [conversationId]: {
+          tempMessageId,
+          botUserId,
+          content: '',
+          isStreaming: true,
+          error: null,
+        },
+      },
+    })),
+
+  appendAiChunk: (conversationId, tempMessageId, chunk) =>
+    set((state) => {
+      const existing = state.aiStreams[conversationId];
+      if (!existing || existing.tempMessageId !== tempMessageId) {
+        return state;
+      }
+
+      return {
+        aiStreams: {
+          ...state.aiStreams,
+          [conversationId]: {
+            ...existing,
+            content: existing.content + chunk,
+          },
+        },
+      };
+    }),
+
+  endAiStream: (conversationId, tempMessageId) =>
+    set((state) => {
+      const existing = state.aiStreams[conversationId];
+      if (!existing || existing.tempMessageId !== tempMessageId) {
+        return state;
+      }
+
+      const nextStreams = { ...state.aiStreams };
+      delete nextStreams[conversationId];
+      return { aiStreams: nextStreams };
+    }),
+
+  failAiStream: (conversationId, tempMessageId, errorMessage) =>
+    set((state) => {
+      const existing = state.aiStreams[conversationId];
+      if (existing && existing.tempMessageId !== tempMessageId) {
+        return state;
+      }
+
+      return {
+        aiStreams: {
+          ...state.aiStreams,
+          [conversationId]: {
+            tempMessageId,
+            botUserId: existing?.botUserId ?? '',
+            content: '',
+            isStreaming: false,
+            error: errorMessage,
+          },
+        },
+      };
+    }),
+
+  clearAiStreamError: (conversationId) =>
+    set((state) => {
+      const nextStreams = { ...state.aiStreams };
+      delete nextStreams[conversationId];
+      return { aiStreams: nextStreams };
+    }),
+
   resetChatState: () =>
     set({
       activeConversationId: null,
@@ -241,5 +321,6 @@ export const useChatStore = create<ChatState>((set) => ({
       onlineUserIds: new Set<string>(),
       lastSeenByUserId: {},
       isSignalRConnected: false,
+      aiStreams: {},
     }),
 }));

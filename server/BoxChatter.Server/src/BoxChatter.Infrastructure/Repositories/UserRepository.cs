@@ -61,7 +61,7 @@ namespace BoxChatter.Infrastructure.Repositories
 
             return await DbSet
                 .AsNoTracking()
-                .Where(u => u.Id != currentUserId)
+                .Where(u => u.Id != currentUserId && !u.IsBot)
                 .Where(u => EF.Functions.Like(u.Username, likePattern) || EF.Functions.Like(u.FullName, likePattern))
                 .Where(u => !_appDbContext.Friendships.Any(f =>
                     f.Status == FriendshipStatus.Blocked

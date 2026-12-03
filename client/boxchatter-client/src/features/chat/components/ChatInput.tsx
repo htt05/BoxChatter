@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { ActionIcon, Box, Group, Image, Paper, Text, Textarea, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { FileText, Lock, Paperclip, SendHorizontal, X } from 'lucide-react';
+import { FileText, Lock, Paperclip, SendHorizontal, ShieldAlert, X } from 'lucide-react';
 import { mediaApi } from '@/api/mediaApi';
 import { EmojiPickerButton } from '@/components/ui/EmojiPickerButton';
 import classes from '@/features/chat/components/Chat.module.css';
@@ -23,6 +23,8 @@ interface ChatInputProps {
   conversationId: string;
   disabled?: boolean;
   blockedMessage?: string;
+  isAiConversation?: boolean;
+  isAiStreaming?: boolean;
   isSending?: boolean;
   onSend: (payload: SendMessageRequest) => Promise<void>;
 }
@@ -31,6 +33,8 @@ export function ChatInput({
   conversationId,
   disabled = false,
   blockedMessage,
+  isAiConversation = false,
+  isAiStreaming = false,
   isSending = false,
   onSend,
 }: ChatInputProps) {
@@ -183,12 +187,23 @@ export function ChatInput({
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      void handleSubmit();
+      if (!disabled && !isAiStreaming && !isSending) {
+        void handleSubmit();
+      }
     }
   };
 
   return (
     <Box className={classes.chatComposer}>
+      {isAiConversation && !blockedMessage && (
+        <Group gap={6} mb={6} px={4} wrap="nowrap">
+          <ShieldAlert size={13} style={{ flexShrink: 0, opacity: 0.7 }} />
+          <Text size="xs" c="dimmed">
+            Không chia sẻ mật khẩu hoặc thông tin nhạy cảm với trợ lý AI.
+          </Text>
+        </Group>
+      )}
+
       {blockedMessage && (
         <Paper withBorder p="xs" mb="xs" radius="md">
           <Group gap="xs" justify="center" wrap="nowrap">
@@ -244,18 +259,20 @@ export function ChatInput({
       />
 
       <Group gap="xs" align="flex-end" wrap="nowrap">
-        <Tooltip label="Đính kèm ảnh hoặc tệp">
-          <ActionIcon
-            variant="subtle"
-            size="lg"
-            loading={isUploading}
-            disabled={disabled}
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Đính kèm tệp"
-          >
-            <Paperclip size={18} />
-          </ActionIcon>
-        </Tooltip>
+        {!isAiConversation && (
+          <Tooltip label="Đính kèm ảnh hoặc tệp">
+            <ActionIcon
+              variant="subtle"
+              size="lg"
+              loading={isUploading}
+              disabled={disabled}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Đính kèm tệp"
+            >
+              <Paperclip size={18} />
+            </ActionIcon>
+          </Tooltip>
+        )}
 
         <EmojiPickerButton
           size="lg"
@@ -273,8 +290,17 @@ export function ChatInput({
           autosize
           minRows={1}
           maxRows={4}
+          maxLength={isAiConversation ? 2000 : 5000}
           radius="xl"
-          placeholder={disabled && blockedMessage ? 'Không thể gửi tin nhắn' : 'Nhập tin nhắn...'}
+          placeholder={
+            disabled && blockedMessage
+              ? 'Không thể gửi tin nhắn'
+              : isAiStreaming
+                ? 'BoxChatter AI đang trả lời...'
+                : isAiConversation
+                  ? 'Hỏi BoxChatter AI (tối đa 2.000 ký tự)...'
+                  : 'Nhập tin nhắn...'
+          }
           value={text}
           disabled={disabled}
           onSelect={syncSelection}
@@ -290,8 +316,8 @@ export function ChatInput({
           size="lg"
           radius="xl"
           style={{ backgroundColor: 'var(--chat-theme, var(--mantine-color-blue-filled))' }}
-          disabled={disabled || isUploading || (!text.trim() && !attachment)}
-          loading={isSending}
+          disabled={disabled || isAiStreaming || isUploading || (!text.trim() && !attachment)}
+          loading={isSending || isAiStreaming}
           onClick={() => void handleSubmit()}
           aria-label="Gửi tin nhắn"
         >

@@ -63,6 +63,16 @@ namespace BoxChatter.Infrastructure.Extensions
             services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
             services.AddSingleton<ITokenService, JwtTokenService>();
 
+            services.AddMemoryCache();
+            services.AddHttpClient();
+
+            var aiSection = configuration.GetSection(AiSettings.SectionName);
+            services.Configure<AiSettings>(aiSection);
+
+            services.AddSingleton<IAiRateLimitService, AiRateLimitService>();
+            services.AddSingleton<IAiStreamCoordinator, AiStreamCoordinator>();
+            services.AddScoped<IAiChatService, GeminiAiChatService>();
+
             var cloudinarySection = configuration.GetSection(CloudinarySettings.SectionName);
             services.Configure<CloudinarySettings>(cloudinarySection);
             var cloudinarySettings = cloudinarySection.Get<CloudinarySettings>();

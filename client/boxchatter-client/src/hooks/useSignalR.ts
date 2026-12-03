@@ -389,6 +389,66 @@ export function useSignalR(): void {
       syncCachesForRemovedNotifications(queryClient, removedIds, unreadCount, userId);
     });
 
+    connection.on(
+      'AiStreamStart',
+      (conversationId: string, tempMessageId: string, botUserId: string) => {
+        useChatStore.getState().startAiStream(conversationId, tempMessageId, botUserId);
+      },
+    );
+
+    connection.on(
+      'ReceiveAiChunk',
+      (conversationId: string, tempMessageId: string, chunk: string) => {
+        useChatStore.getState().appendAiChunk(conversationId, tempMessageId, chunk);
+      },
+    );
+
+    connection.on(
+      'AiStreamEnd',
+      (conversationId: string, tempMessageId: string, savedMessage: MessageItem) => {
+        useChatStore.getState().endAiStream(conversationId, tempMessageId);
+        appendMessageToCache(queryClient, savedMessage);
+
+        queryClient.setQueryData<ConversationItem[]>(['conversations'], (old) => {
+          if (!old) {
+            return old;
+          }
+          const updated = old.map((conv) =>
+            conv.id === conversationId
+              ? {
+                  ...conv,
+                  updatedAt: savedMessage.createdAt,
+                  lastMessage: {
+                    id: savedMessage.id,
+                    senderId: savedMessage.sender.id,
+                    senderName: savedMessage.sender.fullName,
+                    content: savedMessage.content,
+                    messageType: savedMessage.messageType,
+                    isDeleted: savedMessage.isDeleted,
+                    createdAt: savedMessage.createdAt,
+                  },
+                }
+              : conv,
+          );
+          return [...updated].sort(
+            (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+          );
+        });
+      },
+    );
+
+    connection.on(
+      'AiStreamError',
+      (conversationId: string, tempMessageId: string, errorMessage: string) => {
+        useChatStore.getState().failAiStream(conversationId, tempMessageId, errorMessage);
+        mantineNotifications.show({
+          title: 'BoxChatter AI',
+          message: errorMessage,
+          color: 'orange',
+        });
+      },
+    );
+
     connection.on('MessageDeleted', (conversationId: string, messageId: string) => {
       queryClient.setQueryData<InfiniteData<CursorPagedResponse<MessageItem>>>(
         ['messages', conversationId],

@@ -51,6 +51,10 @@ namespace BoxChatter.Infrastructure.Configurations
             builder.Property(u => u.IsOnline)
                 .HasDefaultValue(false);
 
+            builder.Property(u => u.IsBot)
+                .HasDefaultValue(false)
+                .IsRequired();
+
             builder.Property(u => u.LastSeen)
                 .HasColumnType("datetime2");
 

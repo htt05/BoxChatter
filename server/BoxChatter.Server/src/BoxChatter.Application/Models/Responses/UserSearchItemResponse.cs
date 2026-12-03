@@ -38,6 +38,11 @@ namespace BoxChatter.Application.Models.Responses
         public bool IsOnline { get; set; }
 
         /// <summary>
+        /// Gets or sets a value indicating whether this account is an AI chatbot.
+        /// </summary>
+        public bool IsBot { get; set; }
+
+        /// <summary>
         /// Gets or sets the relationship status relative to the searching user.
         /// </summary>
         public RelationshipStatus RelationshipStatus { get; set; }

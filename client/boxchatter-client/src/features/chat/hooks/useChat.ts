@@ -21,7 +21,38 @@ import { extractApiErrorMessage } from '@/utils/errorMessage';
 export const chatQueryKeys = {
   conversations: ['conversations'] as const,
   messages: (conversationId: string) => ['messages', conversationId] as const,
+  aiBot: ['aiBot'] as const,
 };
+
+export function useAiBotProfile() {
+  const userId = useAuthStore((state) => state.user?.id);
+
+  return useQuery({
+    queryKey: chatQueryKeys.aiBot,
+    queryFn: () => chatApi.getAiBotProfile(),
+    enabled: Boolean(userId),
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+export function useOpenAiBotChat() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => chatApi.getOrCreateAiBotConversation(),
+    onSuccess: (conversation) => {
+      upsertConversationInCache(queryClient, conversation);
+      void invokeJoinConversation(conversation.id);
+    },
+    onError: (error) => {
+      notifications.show({
+        title: 'Không thể mở BoxChatter AI',
+        message: extractApiErrorMessage(error, 'Trợ lý AI hiện đang tạm ngưng hoạt động.'),
+        color: 'red',
+      });
+    },
+  });
+}
 
 export function useConversations() {
   const userId = useAuthStore((state) => state.user?.id);

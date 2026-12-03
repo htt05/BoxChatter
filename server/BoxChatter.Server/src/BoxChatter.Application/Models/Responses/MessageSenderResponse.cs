@@ -24,5 +24,10 @@ namespace BoxChatter.Application.Models.Responses
         /// Gets or sets the sender's avatar URL.
         /// </summary>
         public string? AvatarUrl { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the sender is an AI chatbot.
+        /// </summary>
+        public bool IsBot { get; set; }
     }
 }
