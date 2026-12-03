@@ -1,20 +1,15 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { ActionIcon, Box, Group, Image, Paper, Text, Textarea, Tooltip } from '@mantine/core';
-import { useClickOutside } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { FileText, Lock, Paperclip, SendHorizontal, ShieldAlert, Smile, X } from 'lucide-react';
+import { FileText, Lock, Paperclip, SendHorizontal, ShieldAlert, X } from 'lucide-react';
 import { mediaApi } from '@/api/mediaApi';
+import { EmojiPickerButton } from '@/components/ui/EmojiPickerButton';
 import classes from '@/features/chat/components/Chat.module.css';
 import { invokeSendTyping } from '@/hooks/useSignalR';
 import type { SendMessageRequest } from '@/types/chat';
 import type { MediaUploadResponse } from '@/types/media';
+import { insertTextAtCursor } from '@/utils/cursorText';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
-
-const QUICK_EMOJIS = [
-  '😀', '😂', '🥰', '😎', '🤔', '😅',
-  '👍', '❤️', '🔥', '🚀', '🎉', '👏',
-  '💯', '✨', '🙌', '😢', '😮', '🤝',
-];
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_CHAT_FILES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip';
@@ -44,15 +39,40 @@ export function ChatInput({
   onSend,
 }: ChatInputProps) {
   const [text, setText] = useState('');
-  const [emojiOpened, setEmojiOpened] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
   const typingTimeoutRef = useRef<number | null>(null);
   const isTypingRef = useRef(false);
 
-  const emojiRef = useClickOutside(() => setEmojiOpened(false));
+  const syncSelection = () => {
+    const el = textareaRef.current;
+    if (el) {
+      selectionRef.current = {
+        start: el.selectionStart ?? text.length,
+        end: el.selectionEnd ?? text.length,
+      };
+    }
+  };
+
+  const handleSelectEmoji = (emoji: string) => {
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? selectionRef.current.start ?? text.length;
+    const end = el?.selectionEnd ?? selectionRef.current.end ?? start;
+    const { nextValue, nextCursor } = insertTextAtCursor(text, emoji, start, end);
+    handleTextChange(nextValue);
+    selectionRef.current = { start: nextCursor, end: nextCursor };
+
+    window.requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  };
 
   const stopTyping = () => {
     if (typingTimeoutRef.current !== null) {
@@ -228,29 +248,6 @@ export function ChatInput({
         </Paper>
       )}
 
-      {emojiOpened && (
-        <Box ref={emojiRef} className={classes.emojiPopover}>
-          <Text size="xs" fw={600} c="dimmed" mb={6}>
-            Biểu cảm nhanh
-          </Text>
-          <Box style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4 }}>
-            {QUICK_EMOJIS.map((emoji) => (
-              <ActionIcon
-                key={emoji}
-                variant="subtle"
-                size="md"
-                onClick={() => {
-                  handleTextChange(`${text}${emoji}`);
-                  setEmojiOpened(false);
-                }}
-              >
-                {emoji}
-              </ActionIcon>
-            ))}
-          </Box>
-        </Box>
-      )}
-
       <input
         id={`chat-media-upload-${conversationId}`}
         name="chatMediaUpload"
@@ -277,19 +274,16 @@ export function ChatInput({
           </Tooltip>
         )}
 
-        <Tooltip label="Biểu tượng cảm xúc">
-          <ActionIcon
-            variant="subtle"
-            size="lg"
-            disabled={disabled}
-            onClick={() => setEmojiOpened((prev) => !prev)}
-            aria-label="Chọn biểu cảm"
-          >
-            <Smile size={18} />
-          </ActionIcon>
-        </Tooltip>
+        <EmojiPickerButton
+          size="lg"
+          iconSize={18}
+          disabled={disabled}
+          position="top-start"
+          onSelectEmoji={handleSelectEmoji}
+        />
 
         <Textarea
+          ref={textareaRef}
           id={`chat-message-input-${conversationId}`}
           name="chatMessage"
           flex={1}
@@ -309,6 +303,10 @@ export function ChatInput({
           }
           value={text}
           disabled={disabled}
+          onSelect={syncSelection}
+          onClick={syncSelection}
+          onKeyUp={syncSelection}
+          onBlur={syncSelection}
           onChange={(event) => handleTextChange(event.currentTarget.value)}
           onKeyDown={handleKeyDown}
         />

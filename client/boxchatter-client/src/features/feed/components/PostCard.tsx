@@ -30,6 +30,9 @@ const CONTENT_COLLAPSE_LIMIT = 300;
 
 interface PostCardProps {
   post: PostItem;
+  initialCommentsOpened?: boolean;
+  highlightCommentId?: string | null;
+  onDeleted?: () => void;
 }
 
 function renderPrivacyBadge(privacy: PostPrivacy) {
@@ -55,12 +58,17 @@ function renderPrivacyBadge(privacy: PostPrivacy) {
   }
 }
 
-export function PostCard({ post }: PostCardProps) {
+export function PostCard({
+  post,
+  initialCommentsOpened = false,
+  highlightCommentId = null,
+  onDeleted,
+}: PostCardProps) {
   const navigate = useNavigate();
   const currentUserId = useAuthStore((state) => state.user?.id);
 
   const [expandedText, setExpandedText] = useState(false);
-  const [commentsOpened, { toggle: toggleComments }] = useDisclosure(false);
+  const [commentsOpened, { toggle: toggleComments }] = useDisclosure(initialCommentsOpened);
   const [editOpened, { open: openEdit, close: closeEdit }] = useDisclosure(false);
   const [deleteOpened, { open: openDelete, close: closeDelete }] = useDisclosure(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -206,7 +214,11 @@ export function PostCard({ post }: PostCardProps) {
           <Collapse in={commentsOpened}>
             <Divider mb="xs" />
             {commentsOpened && (
-              <CommentSection postId={post.id} postAuthorId={post.author.id} />
+              <CommentSection
+                postId={post.id}
+                postAuthorId={post.author.id}
+                highlightCommentId={highlightCommentId}
+              />
             )}
           </Collapse>
         </Stack>
@@ -223,7 +235,12 @@ export function PostCard({ post }: PostCardProps) {
         confirmColor="red"
         loading={deleteMutation.isPending}
         onConfirm={() => {
-          deleteMutation.mutate(post.id, { onSuccess: () => closeDelete() });
+          deleteMutation.mutate(post.id, {
+            onSuccess: () => {
+              closeDelete();
+              onDeleted?.();
+            },
+          });
         }}
       />
 

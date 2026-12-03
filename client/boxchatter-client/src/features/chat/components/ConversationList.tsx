@@ -14,12 +14,13 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { Search, Sparkles, SquarePen, Users } from 'lucide-react';
+import { Search, Sparkles, SquarePen, Users, Volume2, VolumeX } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
 import { useAiBotProfile, useOpenAiBotChat } from '@/features/chat/hooks/useChat';
 import { formatLastMessagePreview } from '@/features/chat/utils/chatHelpers';
 import { formatRelativeTime } from '@/features/feed/utils/dateTime';
+import { useNotificationSound } from '@/hooks/useNotificationSound';
 import { useChatStore } from '@/stores/useChatStore';
 import type { ConversationItem } from '@/types/chat';
 
@@ -48,6 +49,7 @@ export function ConversationList({
   const [debouncedSearch] = useDebouncedValue(search, 200);
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);
+  const { isMuted, toggleMuted } = useNotificationSound();
   const { data: aiBot } = useAiBotProfile();
   const openAiBotMutation = useOpenAiBotChat();
 
@@ -86,6 +88,17 @@ export function ConversationList({
             Tin nhắn
           </Text>
           <Group gap={6}>
+            <Tooltip label={isMuted ? 'Bật âm thanh tin nhắn' : 'Tắt âm thanh tin nhắn'}>
+              <ActionIcon
+                variant={isMuted ? 'subtle' : 'light'}
+                color={isMuted ? 'gray' : 'blue'}
+                size="md"
+                onClick={toggleMuted}
+                aria-label={isMuted ? 'Bật âm thanh tin nhắn' : 'Tắt âm thanh tin nhắn'}
+              >
+                {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              </ActionIcon>
+            </Tooltip>
             <Tooltip label="Soạn tin nhắn mới">
               <ActionIcon
                 variant="light"

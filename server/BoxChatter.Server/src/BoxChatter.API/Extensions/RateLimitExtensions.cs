@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BoxChatter.API.Extensions
 {
@@ -75,16 +77,24 @@ namespace BoxChatter.API.Extensions
                 {
                     var httpContext = context.HttpContext;
                     var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
+                    var policyName = httpContext.GetEndpoint()?.Metadata
+                        .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
 
                     var problemDetails = new ProblemDetails
                     {
                         Status = StatusCodes.Status429TooManyRequests,
                         Title = "Too Many Requests",
-                        Detail = "Too many authentication attempts. Please try again in a minute.",
+                        Detail = GetRateLimitDetailMessage(policyName),
                         Instance = httpContext.Request.Path
                     };
 
                     problemDetails.Extensions["traceId"] = traceId;
+
+                    if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                    {
+                        httpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+                            .ToString(CultureInfo.InvariantCulture);
+                    }
 
                     httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
                     httpContext.Response.ContentType = "application/problem+json";
@@ -96,6 +106,22 @@ namespace BoxChatter.API.Extensions
 
             return services;
         }
+
+        /// <summary>
+        /// Resolves a context-specific 429 error detail message for the given rate limit policy.
+        /// </summary>
+        /// <param name="policyName">The matched rate limit policy name, if any.</param>
+        /// <returns>A human-readable rate limit error message.</returns>
+        public static string GetRateLimitDetailMessage(string? policyName) =>
+            policyName switch
+            {
+                AuthStrictPolicy => "Too many authentication attempts. Please try again in a minute.",
+                AuthRefreshPolicy => "Too many token refresh requests. Please try again in a minute.",
+                CreatePostPolicy => "You are posting too fast. Please wait a few minutes before creating another post.",
+                CreateCommentPolicy => "You are commenting too fast. Please wait a minute and try again.",
+                SendMessagePolicy => "You are sending messages too fast. Please wait a moment and try again.",
+                _ => "Too many requests. Please try again later."
+            };
 
         private static RateLimitPartition<string> CreateIpFixedWindowLimiter(
             HttpContext context,

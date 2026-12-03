@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActionIcon,
   Box,
@@ -19,11 +19,13 @@ import { zodResolver } from 'mantine-form-zod-resolver';
 import { notifications } from '@mantine/notifications';
 import { Globe, ImagePlus, Lock, Upload, Users, X } from 'lucide-react';
 import { mediaApi } from '@/api/mediaApi';
+import { EmojiPickerButton } from '@/components/ui/EmojiPickerButton';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useCreatePost, useUpdatePost } from '@/features/feed/hooks/usePosts';
 import { postFormSchema, type PostFormValues } from '@/features/feed/schemas/postSchemas';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { PostItem, PostMediaItemRequest, PostPrivacy } from '@/types/post';
+import { insertTextAtCursor } from '@/utils/cursorText';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 
 const MAX_POST_IMAGES = 10;
@@ -85,6 +87,36 @@ function CreatePostModalBody({
     },
     validate: zodResolver(postFormSchema),
   });
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
+
+  const syncSelection = () => {
+    const el = textareaRef.current;
+    if (el) {
+      const len = (form.values.content ?? '').length;
+      selectionRef.current = {
+        start: el.selectionStart ?? len,
+        end: el.selectionEnd ?? len,
+      };
+    }
+  };
+
+  const handleSelectEmoji = (emoji: string) => {
+    const currentValue = form.values.content ?? '';
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? selectionRef.current.start ?? currentValue.length;
+    const end = el?.selectionEnd ?? selectionRef.current.end ?? start;
+    const { nextValue, nextCursor } = insertTextAtCursor(currentValue, emoji, start, end);
+    form.setFieldValue('content', nextValue);
+    selectionRef.current = { start: nextCursor, end: nextCursor };
+
+    window.requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  };
 
   const remainingSlots = Math.max(0, MAX_POST_IMAGES - mediaItems.length - uploadingCount);
 
@@ -247,15 +279,31 @@ function CreatePostModalBody({
           </Group>
         )}
 
-        <Textarea
-          id="post-content"
-          name="content"
-          placeholder="Bạn đang nghĩ gì?"
-          autosize
-          minRows={3}
-          maxRows={8}
-          {...form.getInputProps('content')}
-        />
+        <Stack gap={6}>
+          <Textarea
+            ref={textareaRef}
+            id="post-content"
+            name="content"
+            placeholder="Bạn đang nghĩ gì?"
+            autosize
+            minRows={3}
+            maxRows={8}
+            onSelect={syncSelection}
+            onClick={syncSelection}
+            onKeyUp={syncSelection}
+            onBlur={syncSelection}
+            {...form.getInputProps('content')}
+          />
+          <Group justify="flex-end">
+            <EmojiPickerButton
+              size="md"
+              iconSize={18}
+              position="bottom-end"
+              tooltipLabel="Chèn biểu cảm vào bài viết"
+              onSelectEmoji={handleSelectEmoji}
+            />
+          </Group>
+        </Stack>
 
         {mediaItems.length > 0 && (
           <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">

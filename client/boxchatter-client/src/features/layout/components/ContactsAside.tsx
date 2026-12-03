@@ -11,7 +11,9 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { Search, Sparkles } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAiBotProfile, useOpenAiBotChat, useOpenDirectChat } from '@/features/chat/hooks/useChat';
 import { useFriends } from '@/features/friends/hooks/useFriends';
@@ -20,6 +22,8 @@ import { useChatStore } from '@/stores/useChatStore';
 
 export function ContactsAside() {
   const [filter, setFilter] = useState('');
+  const navigate = useNavigate();
+  const isCompactViewport = useMediaQuery('(max-width: 991px)');
   const { data: friends = [], isLoading } = useFriends();
   const { data: aiBot } = useAiBotProfile();
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);
@@ -47,12 +51,20 @@ export function ContactsAside() {
 
   const handleOpenChat = async (friendId: string) => {
     const conversation = await openDirectMutation.mutateAsync(friendId);
-    openWindow(conversation.id);
+    if (isCompactViewport) {
+      navigate(`/messages?conv=${conversation.id}`);
+    } else {
+      openWindow(conversation.id);
+    }
   };
 
   const handleOpenAiBot = async () => {
     const conversation = await openAiBotMutation.mutateAsync();
-    openWindow(conversation.id);
+    if (isCompactViewport) {
+      navigate(`/messages?conv=${conversation.id}`);
+    } else {
+      openWindow(conversation.id);
+    }
   };
 
   return (

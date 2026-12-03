@@ -19,6 +19,7 @@ namespace BoxChatter.Application.Services
         private readonly ICommentRepository _commentRepository;
         private readonly IPostRepository _postRepository;
         private readonly IFriendshipRepository _friendshipRepository;
+        private readonly INotificationService _notificationService;
         private readonly IUnitOfWork _unitOfWork;
 
         /// <summary>
@@ -28,11 +29,13 @@ namespace BoxChatter.Application.Services
             ICommentRepository commentRepository,
             IPostRepository postRepository,
             IFriendshipRepository friendshipRepository,
+            INotificationService notificationService,
             IUnitOfWork unitOfWork)
         {
             _commentRepository = commentRepository;
             _postRepository = postRepository;
             _friendshipRepository = friendshipRepository;
+            _notificationService = notificationService;
             _unitOfWork = unitOfWork;
         }
 
@@ -98,10 +101,11 @@ namespace BoxChatter.Application.Services
 
             await EnsureViewerCanAccessPostAsync(currentUserId, post.UserId, post.Privacy, cancellationToken);
 
+            Comment? parent = null;
             Guid? resolvedParentId = null;
             if (request.ParentCommentId.HasValue)
             {
-                var parent = await _commentRepository.GetByIdAsync(request.ParentCommentId.Value, cancellationToken);
+                parent = await _commentRepository.GetByIdAsync(request.ParentCommentId.Value, cancellationToken);
                 if (parent is null || parent.PostId != postId)
                 {
                     throw new AppException("Parent comment not found.", 404);
@@ -124,6 +128,38 @@ namespace BoxChatter.Application.Services
 
             await _commentRepository.AddAsync(comment, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            if (parent is null)
+            {
+                await _notificationService.CreateAndNotifyAsync(
+                    post.UserId,
+                    currentUserId,
+                    NotificationType.Comment,
+                    postId,
+                    commentId,
+                    cancellationToken);
+            }
+            else
+            {
+                await _notificationService.CreateAndNotifyAsync(
+                    parent.UserId,
+                    currentUserId,
+                    NotificationType.CommentReply,
+                    postId,
+                    commentId,
+                    cancellationToken);
+
+                if (post.UserId != currentUserId && post.UserId != parent.UserId)
+                {
+                    await _notificationService.CreateAndNotifyAsync(
+                        post.UserId,
+                        currentUserId,
+                        NotificationType.Comment,
+                        postId,
+                        commentId,
+                        cancellationToken);
+                }
+            }
 
             var created = await _commentRepository.GetCommentResponseByIdAsync(commentId, cancellationToken);
             return created ?? throw new AppException("Failed to load created comment.", 500);

@@ -1,8 +1,10 @@
 import { useRef } from 'react';
+import type { AxiosError } from 'axios';
 import {
   type InfiniteData,
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
@@ -67,6 +69,21 @@ export function useUserPosts(userId: string, enabled = true) {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.nextCursor ?? null) : undefined),
     enabled: Boolean(userId) && enabled,
+  });
+}
+
+export function usePostDetail(postId: string, enabled = true) {
+  return useQuery({
+    queryKey: postQueryKeys.detail(postId),
+    queryFn: () => postApi.getPostById(postId),
+    enabled: Boolean(postId) && enabled,
+    retry: (failureCount, error) => {
+      const status = (error as AxiosError | undefined)?.response?.status;
+      if (status === 403 || status === 404) {
+        return false;
+      }
+      return failureCount < 3;
+    },
   });
 }
 
@@ -140,7 +157,13 @@ export function useDeletePost() {
           };
         }
       );
-      void queryClient.invalidateQueries({ queryKey: postQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: postQueryKeys.feed });
+      void queryClient.invalidateQueries({ queryKey: ['posts', 'user'] });
+      queryClient.removeQueries({
+        queryKey: postQueryKeys.detail(postId),
+        exact: true,
+        type: 'inactive',
+      });
       notifications.show({
         title: 'Đã xóa bài viết',
         message: 'Bài viết đã được xóa khỏi bảng tin.',

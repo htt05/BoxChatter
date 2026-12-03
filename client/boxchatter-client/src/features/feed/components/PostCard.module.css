@@ -52,6 +52,12 @@
   padding: 8px 12px;
 }
 
+.highlightedComment {
+  background-color: light-dark(rgba(34, 139, 230, 0.12), rgba(34, 139, 230, 0.24));
+  outline: 1.5px solid var(--mantine-color-blue-5);
+  transition: background-color 300ms ease;
+}
+
 .authorLink {
   cursor: pointer;
 }

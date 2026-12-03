@@ -20,6 +20,7 @@ namespace BoxChatter.Tests.Services
         private readonly Mock<IUserRepository> _userRepositoryMock = new();
         private readonly Mock<IFriendshipRepository> _friendshipRepositoryMock = new();
         private readonly Mock<IFileStorageService> _fileStorageServiceMock = new();
+        private readonly Mock<INotificationService> _notificationServiceMock = new();
         private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
         private readonly PostService _sut;
 
@@ -33,6 +34,7 @@ namespace BoxChatter.Tests.Services
                 _userRepositoryMock.Object,
                 _friendshipRepositoryMock.Object,
                 _fileStorageServiceMock.Object,
+                _notificationServiceMock.Object,
                 _unitOfWorkMock.Object,
                 NullLogger<PostService>.Instance);
         }
@@ -304,6 +306,68 @@ namespace BoxChatter.Tests.Services
             // Assert
             await act.Should().ThrowAsync<AppException>()
                 .Where(ex => ex.StatusCode == 403);
+        }
+
+        [Fact]
+        public async Task ToggleLikeAsync_WhenLiked_ShouldTriggerLikeNotification()
+        {
+            // Arrange
+            var postOwnerId = Guid.NewGuid();
+            var likerId = Guid.NewGuid();
+            var postId = Guid.NewGuid();
+
+            _postRepositoryMock
+                .Setup(r => r.GetByIdAsync(postId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Post { Id = postId, UserId = postOwnerId, Privacy = PostPrivacy.Public });
+            _postRepositoryMock
+                .Setup(r => r.ToggleLikeAsync(postId, likerId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new PostLikeResponse { IsLiked = true, LikesCount = 1 });
+
+            // Act
+            var result = await _sut.ToggleLikeAsync(likerId, postId);
+
+            // Assert
+            result.IsLiked.Should().BeTrue();
+            _notificationServiceMock.Verify(
+                n => n.CreateAndNotifyAsync(
+                    postOwnerId,
+                    likerId,
+                    NotificationType.Like,
+                    postId,
+                    null,
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task ToggleLikeAsync_WhenUnliked_ShouldNotTriggerNotification()
+        {
+            // Arrange
+            var postOwnerId = Guid.NewGuid();
+            var likerId = Guid.NewGuid();
+            var postId = Guid.NewGuid();
+
+            _postRepositoryMock
+                .Setup(r => r.GetByIdAsync(postId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Post { Id = postId, UserId = postOwnerId, Privacy = PostPrivacy.Public });
+            _postRepositoryMock
+                .Setup(r => r.ToggleLikeAsync(postId, likerId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new PostLikeResponse { IsLiked = false, LikesCount = 0 });
+
+            // Act
+            var result = await _sut.ToggleLikeAsync(likerId, postId);
+
+            // Assert
+            result.IsLiked.Should().BeFalse();
+            _notificationServiceMock.Verify(
+                n => n.CreateAndNotifyAsync(
+                    It.IsAny<Guid>(),
+                    It.IsAny<Guid>(),
+                    It.IsAny<NotificationType>(),
+                    It.IsAny<Guid>(),
+                    It.IsAny<Guid?>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Never);
         }
     }
 }
