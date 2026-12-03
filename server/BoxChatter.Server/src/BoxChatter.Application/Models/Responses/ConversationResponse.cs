@@ -43,6 +43,11 @@ namespace BoxChatter.Application.Models.Responses
         public bool IsOnline { get; set; }
 
         /// <summary>
+        /// Gets or sets a value indicating whether this direct conversation is with the AI chatbot.
+        /// </summary>
+        public bool IsBot { get; set; }
+
+        /// <summary>
         /// Gets or sets the counterpart user's last seen UTC timestamp (direct chats only).
         /// </summary>
         public DateTime? LastSeen { get; set; }

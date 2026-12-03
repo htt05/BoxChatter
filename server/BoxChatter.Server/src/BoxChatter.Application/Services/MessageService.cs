@@ -2,10 +2,12 @@ using BoxChatter.Application.Helpers;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Application.Models.Requests;
 using BoxChatter.Application.Models.Responses;
+using BoxChatter.Application.Models.Settings;
 using BoxChatter.Domain.Entities;
 using BoxChatter.Domain.Enums;
 using BoxChatter.Domain.Exceptions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace BoxChatter.Application.Services
 {
@@ -24,6 +26,9 @@ namespace BoxChatter.Application.Services
         private readonly IChatNotifier _chatNotifier;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<MessageService> _logger;
+        private readonly IAiRateLimitService? _aiRateLimitService;
+        private readonly IAiStreamCoordinator? _aiStreamCoordinator;
+        private readonly AiSettings _aiSettings;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MessageService"/> class.
@@ -35,7 +40,10 @@ namespace BoxChatter.Application.Services
             IFileStorageService fileStorageService,
             IChatNotifier chatNotifier,
             IUnitOfWork unitOfWork,
-            ILogger<MessageService> logger)
+            ILogger<MessageService> logger,
+            IAiRateLimitService? aiRateLimitService = null,
+            IAiStreamCoordinator? aiStreamCoordinator = null,
+            IOptions<AiSettings>? aiSettings = null)
         {
             _messageRepository = messageRepository;
             _conversationRepository = conversationRepository;
@@ -44,6 +52,9 @@ namespace BoxChatter.Application.Services
             _chatNotifier = chatNotifier;
             _unitOfWork = unitOfWork;
             _logger = logger;
+            _aiRateLimitService = aiRateLimitService;
+            _aiStreamCoordinator = aiStreamCoordinator;
+            _aiSettings = aiSettings?.Value ?? new AiSettings();
         }
 
         /// <inheritdoc />
@@ -103,19 +114,25 @@ namespace BoxChatter.Application.Services
             var senderParticipant = conversation.Participants.FirstOrDefault(p => p.UserId == currentUserId)
                 ?? throw new AppException("You are not a participant of this conversation.", 403);
 
+            var isBotDirectConversation = false;
             if (conversation.Type == ConversationType.Direct)
             {
                 var counterpart = conversation.Participants.FirstOrDefault(p => p.UserId != currentUserId);
                 if (counterpart is not null)
                 {
-                    var friendship = await _friendshipRepository.GetBetweenUsersAsync(
-                        currentUserId,
-                        counterpart.UserId,
-                        cancellationToken);
+                    isBotDirectConversation = counterpart.User?.IsBot == true || counterpart.UserId == _aiSettings.BotUserId;
 
-                    if (friendship is not null && friendship.Status == FriendshipStatus.Blocked)
+                    if (!isBotDirectConversation)
                     {
-                        throw new AppException("Cannot send message due to a block relationship.", 403);
+                        var friendship = await _friendshipRepository.GetBetweenUsersAsync(
+                            currentUserId,
+                            counterpart.UserId,
+                            cancellationToken);
+
+                        if (friendship is not null && friendship.Status == FriendshipStatus.Blocked)
+                        {
+                            throw new AppException("Cannot send message due to a block relationship.", 403);
+                        }
                     }
                 }
             }
@@ -127,6 +144,34 @@ namespace BoxChatter.Application.Services
             if (normalizedContent is null && normalizedMediaUrl is null)
             {
                 throw new AppException("Message must contain text content or a media attachment.", 400);
+            }
+
+            if (isBotDirectConversation)
+            {
+                if (!_aiSettings.Enabled)
+                {
+                    throw new AppException("Trợ lý AI hiện đang tạm ngưng hoạt động.", 503);
+                }
+
+                if (request.MessageType != MessageType.Text || normalizedMediaUrl is not null || normalizedContent is null)
+                {
+                    throw new AppException("Trợ lý AI hiện chỉ hỗ trợ tin nhắn văn bản.", 400);
+                }
+
+                if (normalizedContent.Length > _aiSettings.MaxInputLength)
+                {
+                    throw new AppException($"Tin nhắn gửi trợ lý AI không được vượt quá {_aiSettings.MaxInputLength} ký tự.", 400);
+                }
+
+                if (_aiStreamCoordinator?.IsStreaming(conversationId) == true)
+                {
+                    throw new AppException("Trợ lý AI đang trả lời, vui lòng chờ giây lát.", 409);
+                }
+
+                if (_aiRateLimitService is not null && !_aiRateLimitService.TryConsumeQuota(currentUserId))
+                {
+                    throw new AppException("Bạn đang gửi quá nhanh, vui lòng thử lại sau ít phút.", 429);
+                }
             }
 
             if (request.MessageType != MessageType.Text || normalizedMediaUrl is not null)
@@ -163,6 +208,11 @@ namespace BoxChatter.Application.Services
 
             var participantIds = conversation.Participants.Select(p => p.UserId).ToList();
             await _chatNotifier.NotifyMessageReceivedAsync(participantIds, response, cancellationToken);
+
+            if (isBotDirectConversation)
+            {
+                _aiStreamCoordinator?.EnqueueReply(conversationId, currentUserId);
+            }
 
             return response;
         }

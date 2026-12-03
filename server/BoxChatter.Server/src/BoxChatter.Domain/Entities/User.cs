@@ -56,6 +56,11 @@ namespace BoxChatter.Domain.Entities
         public bool IsOnline { get; set; }
 
         /// <summary>
+        /// Gets or sets a value indicating whether this account represents an AI chatbot assistant.
+        /// </summary>
+        public bool IsBot { get; set; }
+
+        /// <summary>
         /// Gets or sets the UTC timestamp when the user was last active.
         /// </summary>
         public DateTime? LastSeen { get; set; }

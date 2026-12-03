@@ -38,6 +38,11 @@ namespace BoxChatter.Application.Models.Responses
         public bool IsOnline { get; set; }
 
         /// <summary>
+        /// Gets or sets a value indicating whether the participant is an AI chatbot.
+        /// </summary>
+        public bool IsBot { get; set; }
+
+        /// <summary>
         /// Gets or sets the participant's last seen UTC timestamp.
         /// </summary>
         public DateTime? LastSeen { get; set; }

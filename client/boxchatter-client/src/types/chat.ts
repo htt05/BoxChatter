@@ -11,6 +11,7 @@ export interface ConversationParticipant {
   avatarUrl?: string | null;
   role: ParticipantRole;
   isOnline: boolean;
+  isBot?: boolean;
   lastSeen?: string | null;
   joinedAt: string;
   lastReadMessageId?: string | null;
@@ -35,6 +36,7 @@ export interface ConversationItem {
   displayName: string;
   displayAvatar?: string | null;
   isOnline: boolean;
+  isBot?: boolean;
   lastSeen?: string | null;
   isBlocked?: boolean;
   blockedByMe?: boolean;
@@ -49,6 +51,25 @@ export interface MessageSender {
   username: string;
   fullName: string;
   avatarUrl?: string | null;
+  isBot?: boolean;
+}
+
+export interface AiBotProfile {
+  id: string;
+  username: string;
+  fullName: string;
+  avatarUrl?: string | null;
+  bio?: string | null;
+  isOnline: boolean;
+  isBot: boolean;
+}
+
+export interface AiStreamingState {
+  tempMessageId: string;
+  botUserId: string;
+  content: string;
+  isStreaming: boolean;
+  error?: string | null;
 }
 
 export interface MessageItem {

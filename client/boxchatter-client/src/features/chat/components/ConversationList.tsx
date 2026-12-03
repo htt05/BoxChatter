@@ -14,9 +14,10 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { Search, SquarePen, Users, Volume2, VolumeX } from 'lucide-react';
+import { Search, Sparkles, SquarePen, Users, Volume2, VolumeX } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
+import { useAiBotProfile, useOpenAiBotChat } from '@/features/chat/hooks/useChat';
 import { formatLastMessagePreview } from '@/features/chat/utils/chatHelpers';
 import { formatRelativeTime } from '@/features/feed/utils/dateTime';
 import { useNotificationSound } from '@/hooks/useNotificationSound';
@@ -49,10 +50,17 @@ export function ConversationList({
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);
   const { isMuted, toggleMuted } = useNotificationSound();
+  const { data: aiBot } = useAiBotProfile();
+  const openAiBotMutation = useOpenAiBotChat();
+
+  const existingAiConv = useMemo(
+    () => conversations.find((c) => c.isBot || c.participants.some((p) => p.isBot)),
+    [conversations],
+  );
 
   const visibleConversations = useMemo(() => {
     const keyword = debouncedSearch.trim().toLowerCase();
-    return conversations.filter((conv) => {
+    const filtered = conversations.filter((conv) => {
       if (filter === 'unread' && conv.unreadCount === 0) {
         return false;
       }
@@ -64,7 +72,13 @@ export function ConversationList({
       }
       return conv.displayName.toLowerCase().includes(keyword);
     });
-  }, [conversations, debouncedSearch, filter]);
+
+    if (filter === 'all' && !keyword && existingAiConv) {
+      return [existingAiConv, ...filtered.filter((c) => c.id !== existingAiConv.id)];
+    }
+
+    return filtered;
+  }, [conversations, debouncedSearch, existingAiConv, filter]);
 
   return (
     <Box className={classes.paneConversations}>
@@ -146,68 +160,123 @@ export function ConversationList({
               </Group>
             ))}
           </Stack>
-        ) : visibleConversations.length === 0 ? (
-          <Text size="xs" c="dimmed" ta="center" py="xl">
-            {conversations.length === 0
-              ? 'Chưa có cuộc trò chuyện nào'
-              : 'Không tìm thấy đoạn chat phù hợp'}
-          </Text>
         ) : (
           <Stack gap={2}>
-            {visibleConversations.map((conv) => {
-              const isActive = conv.id === activeConversationId;
-              const counterpart =
-                conv.type === 'Direct'
-                  ? conv.participants.find((p) => p.userId !== currentUserId)
-                  : null;
-              const isOnline =
-                counterpart && !conv.isBlocked
-                  ? onlineUserIds.has(counterpart.userId) || conv.isOnline
-                  : false;
+            {aiBot && !existingAiConv && filter === 'all' && !debouncedSearch.trim() && (
+              <UnstyledButton
+                className={classes.convItem}
+                onClick={async () => {
+                  const conv = await openAiBotMutation.mutateAsync();
+                  onSelectConversation(conv.id);
+                }}
+              >
+                <Group gap="sm" wrap="nowrap">
+                  <UserAvatar
+                    src={aiBot.avatarUrl}
+                    name={aiBot.fullName}
+                    size={42}
+                    showStatus
+                    isOnline
+                  />
+                  <Box flex={1} style={{ minWidth: 0 }}>
+                    <Group gap={6} wrap="nowrap">
+                      <Text size="sm" fw={600} truncate>
+                        {aiBot.fullName}
+                      </Text>
+                      <Badge
+                        size="xs"
+                        variant="light"
+                        color="violet"
+                        leftSection={<Sparkles size={10} />}
+                      >
+                        AI
+                      </Badge>
+                    </Group>
+                    <Text size="xs" c="dimmed" truncate>
+                      Nhấn để trò chuyện với trợ lý AI
+                    </Text>
+                  </Box>
+                </Group>
+              </UnstyledButton>
+            )}
 
-              return (
-                <UnstyledButton
-                  key={conv.id}
-                  className={`${classes.convItem} ${isActive ? classes.convItemActive : ''}`}
-                  onClick={() => onSelectConversation(conv.id)}
-                >
-                  <Group gap="sm" wrap="nowrap">
-                    <UserAvatar
-                      src={conv.displayAvatar}
-                      name={conv.displayName}
-                      size={42}
-                      showStatus={conv.type === 'Direct' && !conv.isBlocked}
-                      isOnline={isOnline}
-                    />
-                    <Box flex={1} style={{ minWidth: 0 }}>
-                      <Group justify="space-between" gap="xs" wrap="nowrap">
-                        <Text size="sm" fw={conv.unreadCount > 0 ? 700 : 600} truncate>
-                          {conv.displayName}
-                        </Text>
-                        <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
-                          {formatRelativeTime(conv.updatedAt)}
-                        </Text>
-                      </Group>
-                      <Group justify="space-between" gap="xs" wrap="nowrap" mt={2}>
-                        <Text
-                          size="xs"
-                          c={conv.unreadCount > 0 ? undefined : 'dimmed'}
-                          fw={conv.unreadCount > 0 ? 600 : 400}
-                          truncate
-                        >
-                          {formatLastMessagePreview(conv.lastMessage, currentUserId)}
-                        </Text>
-                        {conv.unreadCount > 0 && (
-                          <Badge size="xs" circle color="blue" variant="filled">
-                            {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
-                          </Badge>
-                        )}
-                      </Group>
-                    </Box>
-                  </Group>
-                </UnstyledButton>
-              );
-            })}
+            {visibleConversations.length === 0 && (existingAiConv || !aiBot) ? (
+              <Text size="xs" c="dimmed" ta="center" py="xl">
+                {conversations.length === 0
+                  ? 'Chưa có cuộc trò chuyện nào'
+                  : 'Không tìm thấy đoạn chat phù hợp'}
+              </Text>
+            ) : (
+              visibleConversations.map((conv) => {
+                const isActive = conv.id === activeConversationId;
+                const counterpart =
+                  conv.type === 'Direct'
+                    ? conv.participants.find((p) => p.userId !== currentUserId)
+                    : null;
+                const isAiConv = Boolean(conv.isBot || counterpart?.isBot);
+                const isOnline =
+                  isAiConv ||
+                  (counterpart && !conv.isBlocked
+                    ? onlineUserIds.has(counterpart.userId) || conv.isOnline
+                    : false);
+
+                return (
+                  <UnstyledButton
+                    key={conv.id}
+                    className={`${classes.convItem} ${isActive ? classes.convItemActive : ''}`}
+                    onClick={() => onSelectConversation(conv.id)}
+                  >
+                    <Group gap="sm" wrap="nowrap">
+                      <UserAvatar
+                        src={conv.displayAvatar}
+                        name={conv.displayName}
+                        size={42}
+                        showStatus={conv.type === 'Direct' && !conv.isBlocked}
+                        isOnline={isOnline}
+                      />
+                      <Box flex={1} style={{ minWidth: 0 }}>
+                        <Group justify="space-between" gap="xs" wrap="nowrap">
+                          <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+                            <Text size="sm" fw={conv.unreadCount > 0 ? 700 : 600} truncate>
+                              {conv.displayName}
+                            </Text>
+                            {isAiConv && (
+                              <Badge
+                                size="xs"
+                                variant="light"
+                                color="violet"
+                                leftSection={<Sparkles size={10} />}
+                                style={{ flexShrink: 0 }}
+                              >
+                                AI
+                              </Badge>
+                            )}
+                          </Group>
+                          <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+                            {formatRelativeTime(conv.updatedAt)}
+                          </Text>
+                        </Group>
+                        <Group justify="space-between" gap="xs" wrap="nowrap" mt={2}>
+                          <Text
+                            size="xs"
+                            c={conv.unreadCount > 0 ? undefined : 'dimmed'}
+                            fw={conv.unreadCount > 0 ? 600 : 400}
+                            truncate
+                          >
+                            {formatLastMessagePreview(conv.lastMessage, currentUserId)}
+                          </Text>
+                          {conv.unreadCount > 0 && (
+                            <Badge size="xs" circle color="blue" variant="filled">
+                              {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
+                            </Badge>
+                          )}
+                        </Group>
+                      </Box>
+                    </Group>
+                  </UnstyledButton>
+                );
+              })
+            )}
           </Stack>
         )}
       </ScrollArea>

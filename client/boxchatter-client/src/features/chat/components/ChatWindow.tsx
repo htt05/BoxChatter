@@ -40,6 +40,10 @@ export function ChatWindow({
   );
   const minimizeWindow = useChatStore((state) => state.minimizeWindow);
   const closeWindow = useChatStore((state) => state.closeWindow);
+  const isAiStreaming = useChatStore((state) =>
+    Boolean(state.aiStreams[conversationId]?.isStreaming),
+  );
+  const clearAiStreamError = useChatStore((state) => state.clearAiStreamError);
 
   const [groupDrawerOpened, { open: openGroupDrawer, close: closeGroupDrawer }] =
     useDisclosure(false);
@@ -88,6 +92,9 @@ export function ChatWindow({
   }
 
   const isBlockedDirect = conversation.type === 'Direct' && Boolean(conversation.isBlocked);
+  const isAiConversation = Boolean(
+    conversation.isBot || conversation.participants.some((p) => p.isBot),
+  );
   const blockedMessage = isBlockedDirect
     ? conversation.blockedByMe
       ? 'Bạn đã chặn người dùng này. Hãy bỏ chặn để tiếp tục nhắn tin.'
@@ -142,8 +149,13 @@ export function ChatWindow({
         conversationId={conversationId}
         disabled={isBlockedDirect}
         blockedMessage={blockedMessage}
+        isAiConversation={isAiConversation}
+        isAiStreaming={isAiStreaming}
         isSending={sendMessageMutation.isPending}
         onSend={async (payload) => {
+          if (isAiConversation) {
+            clearAiStreamError(conversationId);
+          }
           await sendMessageMutation.mutateAsync(payload);
         }}
       />

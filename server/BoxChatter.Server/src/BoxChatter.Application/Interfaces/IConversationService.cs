@@ -76,5 +76,17 @@ namespace BoxChatter.Application.Interfaces
             Guid conversationId,
             Guid messageId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Retrieves the public summary of the BoxChatter AI bot user.
+        /// </summary>
+        Task<UserSummaryResponse?> GetAiBotProfileAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Gets or creates the 1-1 direct conversation between the current user and the BoxChatter AI bot.
+        /// </summary>
+        Task<(ConversationResponse Conversation, bool IsCreated)> GetOrCreateAiBotConversationAsync(
+            Guid currentUserId,
+            CancellationToken cancellationToken = default);
     }
 }

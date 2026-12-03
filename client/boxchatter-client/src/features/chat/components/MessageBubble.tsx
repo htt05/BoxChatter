@@ -2,6 +2,7 @@ import { ActionIcon, Avatar, Box, Group, Image, Menu, Stack, Text, Tooltip } fro
 import { Download, FileText, MoreHorizontal, Trash2 } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
+import { MarkdownMessage } from '@/features/chat/components/MarkdownMessage';
 import { formatMessageTime } from '@/features/chat/utils/chatHelpers';
 import type { ConversationParticipant, MessageItem } from '@/types/chat';
 
@@ -105,7 +106,11 @@ export function MessageBubble({
           isOwn ? classes.messageBubbleOutgoing : classes.messageBubbleIncoming
         }`}
       >
-        {message.content}
+        {!isOwn && message.sender.isBot && message.content ? (
+          <MarkdownMessage content={message.content} />
+        ) : (
+          message.content
+        )}
       </Box>
     );
   };
