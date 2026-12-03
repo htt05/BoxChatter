@@ -1,6 +1,6 @@
 import { ActionIcon, Badge, Box, Indicator, Tooltip } from '@mantine/core';
-import { X } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { MessageCircle, X } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
 import { ChatWindow } from '@/features/chat/components/ChatWindow';
@@ -10,6 +10,7 @@ import { useChatStore } from '@/stores/useChatStore';
 
 export function FloatingChatDock() {
   const location = useLocation();
+  const navigate = useNavigate();
   const currentUserId = useAuthStore((state) => state.user?.id ?? '');
   const openWindows = useChatStore((state) => state.openWindows);
   const minimizedWindows = useChatStore((state) => state.minimizedWindows);
@@ -18,17 +19,39 @@ export function FloatingChatDock() {
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);
 
   const { data: conversations = [] } = useConversations();
+  const totalUnreadCount = conversations.reduce((sum, conv) => sum + conv.unreadCount, 0);
 
   if (location.pathname.startsWith('/messages')) {
     return null;
   }
 
-  if (openWindows.length === 0 && minimizedWindows.length === 0) {
-    return null;
-  }
-
   return (
-    <Box className={classes.floatingDock}>
+    <>
+      <Box className={classes.mobileChatFab} hiddenFrom="md">
+        <Tooltip label="Mở tin nhắn" position="left">
+          <Indicator
+            disabled={totalUnreadCount === 0}
+            label={totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+            size={18}
+            color="red"
+          >
+            <ActionIcon
+              size={50}
+              radius="xl"
+              variant="filled"
+              color="blue"
+              style={{ boxShadow: 'var(--mantine-shadow-md)' }}
+              onClick={() => navigate('/messages')}
+              aria-label="Mở trang tin nhắn"
+            >
+              <MessageCircle size={22} />
+            </ActionIcon>
+          </Indicator>
+        </Tooltip>
+      </Box>
+
+      {(openWindows.length > 0 || minimizedWindows.length > 0) && (
+        <Box className={classes.floatingDock} visibleFrom="md">
       {openWindows.map((conversationId) => (
         <Box key={conversationId} className={classes.popupWindow}>
           <ChatWindow conversationId={conversationId} variant="popup" />
@@ -94,6 +117,8 @@ export function FloatingChatDock() {
           })}
         </Box>
       )}
-    </Box>
+        </Box>
+      )}
+    </>
   );
 }

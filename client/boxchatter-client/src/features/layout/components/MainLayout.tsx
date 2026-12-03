@@ -1,11 +1,11 @@
-import { AppShell, Box } from '@mantine/core';
+import { AppShell, Box, Drawer } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Outlet, useLocation } from 'react-router-dom';
 import { ChangePasswordModal } from '@/features/auth/components/ChangePasswordModal';
 import { FloatingChatDock } from '@/features/chat/components/FloatingChatDock';
 import { AppHeader } from '@/features/layout/components/AppHeader';
 import { ContactsAside } from '@/features/layout/components/ContactsAside';
-import { NavbarSidebar } from '@/features/layout/components/NavbarSidebar';
+import { NavbarContent, NavbarSidebar } from '@/features/layout/components/NavbarSidebar';
 import { useSignalR } from '@/hooks/useSignalR';
 
 export function MainLayout() {
@@ -24,8 +24,8 @@ export function MainLayout() {
       header={{ height: 60 }}
       navbar={{
         width: 260,
-        breakpoint: 'lg',
-        collapsed: { mobile: !mobileNavOpened },
+        breakpoint: 'md',
+        collapsed: { mobile: true },
       }}
       aside={{
         width: 280,
@@ -41,6 +41,17 @@ export function MainLayout() {
       />
 
       <NavbarSidebar onNavigate={closeMobileNav} />
+
+      <Drawer
+        opened={mobileNavOpened}
+        onClose={closeMobileNav}
+        title="BOXCHATTER"
+        size={270}
+        padding="sm"
+        hiddenFrom="md"
+      >
+        <NavbarContent onNavigate={closeMobileNav} />
+      </Drawer>
 
       <AppShell.Main bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))">
         {isMessagesRoute ? (

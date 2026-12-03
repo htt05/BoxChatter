@@ -15,8 +15,8 @@ import {
   useComputedColorScheme,
   useMantineColorScheme,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import {
-  Bell,
   Home,
   KeyRound,
   LogOut,
@@ -25,6 +25,8 @@ import {
   Sun,
   User,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -34,6 +36,8 @@ import { formatLastMessagePreview } from '@/features/chat/utils/chatHelpers';
 import { formatRelativeTime } from '@/features/feed/utils/dateTime';
 import { HeaderSearchBar } from '@/features/layout/components/HeaderSearchBar';
 import classes from '@/features/layout/components/MainLayout.module.css';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
+import { useNotificationSound } from '@/hooks/useNotificationSound';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
 
@@ -56,6 +60,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const { toggleColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme('light');
+  const isCompactViewport = useMediaQuery('(max-width: 991px)');
   const user = useAuthStore((state) => state.user);
   const logoutMutation = useLogout();
   const navigate = useNavigate();
@@ -63,20 +68,21 @@ export function AppHeader({
   const { data: conversations = [] } = useConversations();
   const openWindow = useChatStore((state) => state.openWindow);
   const setActiveConversation = useChatStore((state) => state.setActiveConversation);
+  const { isMuted, toggleMuted } = useNotificationSound();
   const totalUnreadCount = conversations.reduce((sum, conv) => sum + conv.unreadCount, 0);
 
   return (
-    <AppShell.Header px="md">
-      <Group h="100%" justify="space-between" wrap="nowrap">
-        <Group gap="sm" wrap="nowrap">
+    <AppShell.Header px={{ base: 'xs', sm: 'md' }}>
+      <Group h="100%" justify="space-between" gap="xs" wrap="nowrap">
+        <Group gap="xs" wrap="nowrap" flex={{ base: 1, md: 'initial' }} style={{ minWidth: 0 }}>
           <Burger
             opened={mobileNavOpened}
             onClick={onToggleMobileNav}
-            hiddenFrom="lg"
+            hiddenFrom="md"
             size="sm"
             aria-label="Mở menu điều hướng"
           />
-          <UnstyledButton onClick={() => navigate('/')}>
+          <UnstyledButton onClick={() => navigate('/')} visibleFrom="xs">
             <Text fw={800} size="lg" c="blue" style={{ letterSpacing: '-0.4px' }}>
               BOXCHATTER
             </Text>
@@ -157,6 +163,8 @@ export function AppHeader({
                         onClick={() => {
                           if (location.pathname.startsWith('/messages')) {
                             setActiveConversation(conv.id);
+                          } else if (isCompactViewport) {
+                            navigate(`/messages?conv=${conv.id}`);
                           } else {
                             openWindow(conv.id);
                           }
@@ -210,11 +218,7 @@ export function AppHeader({
             </ActionIcon>
           </Tooltip>
 
-          <Tooltip label="Thông báo (sẽ kích hoạt ở Phase 5)">
-            <ActionIcon variant="default" size="lg" aria-label="Thông báo">
-              <Bell size={18} />
-            </ActionIcon>
-          </Tooltip>
+          <NotificationBell />
 
           {user && (
             <Menu position="bottom-end" width={220}>
@@ -245,6 +249,13 @@ export function AppHeader({
 
                 <Menu.Item leftSection={<KeyRound size={15} />} onClick={onOpenChangePassword}>
                   Đổi mật khẩu
+                </Menu.Item>
+
+                <Menu.Item
+                  leftSection={isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                  onClick={toggleMuted}
+                >
+                  {isMuted ? 'Âm thanh: Đang tắt' : 'Âm thanh: Đang bật'}
                 </Menu.Item>
 
                 <Menu.Divider />

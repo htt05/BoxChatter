@@ -5,6 +5,7 @@ import { authApi } from '@/api/authApi';
 import { stopSignalR } from '@/hooks/useSignalR';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 import type { ChangePasswordRequest, LoginRequest, RegisterRequest } from '@/types/auth';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 
@@ -58,6 +59,7 @@ export function useLogout() {
     },
     onSettled: () => {
       useChatStore.getState().resetChatState();
+      useNotificationStore.getState().clearKnownUnreadIds();
       queryClient.clear();
       clearAuth();
       navigate('/login', { replace: true });

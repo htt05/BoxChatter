@@ -31,6 +31,7 @@ namespace BoxChatter.Application.Extensions
             services.AddScoped<ICommentService, CommentService>();
             services.AddScoped<IConversationService, ConversationService>();
             services.AddScoped<IMessageService, MessageService>();
+            services.AddScoped<INotificationService, NotificationService>();
 
             return services;
         }
