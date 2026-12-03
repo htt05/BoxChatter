@@ -39,6 +39,7 @@ export function MessagesPage() {
       : null);
 
   const activeConversation = conversations.find((c) => c.id === resolvedActiveId) ?? null;
+  const isMobileThreadVisible = Boolean(queryConvId && resolvedActiveId) || mobileThreadOpen;
 
   const handleSelectConversation = (conversationId: string) => {
     setActiveConversation(conversationId);
@@ -46,6 +47,13 @@ export function MessagesPage() {
       setSearchParams({}, { replace: true });
     }
     setMobileThreadOpen(true);
+  };
+
+  const handleMobileBack = () => {
+    if (queryConvId) {
+      setSearchParams({}, { replace: true });
+    }
+    setMobileThreadOpen(false);
   };
 
   const handleToggleInfo = () => {
@@ -66,8 +74,9 @@ export function MessagesPage() {
     <>
       <Box className={classes.messengerShell}>
         <Box
-          className={mobileThreadOpen ? classes.paneConversationsHiddenMobile : undefined}
-          style={{ display: 'flex' }}
+          className={`${classes.paneConversationsWrapper} ${
+            isMobileThreadVisible ? classes.paneConversationsHiddenMobile : ''
+          }`}
         >
           <ConversationList
             conversations={conversations}
@@ -82,7 +91,7 @@ export function MessagesPage() {
 
         <Box
           className={`${classes.paneChat} ${
-            !mobileThreadOpen ? classes.paneChatHiddenMobile : ''
+            !isMobileThreadVisible ? classes.paneChatHiddenMobile : ''
           }`}
         >
           {resolvedActiveId ? (
@@ -91,7 +100,7 @@ export function MessagesPage() {
               variant="page"
               infoPanelOpen={showInfoPanel}
               onToggleInfoPanel={handleToggleInfo}
-              onMobileBack={() => setMobileThreadOpen(false)}
+              onMobileBack={handleMobileBack}
             />
           ) : (
             <Box flex={1} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

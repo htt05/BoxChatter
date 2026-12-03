@@ -7,6 +7,8 @@ import { FriendsPage } from '@/pages/FriendsPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MessagesPage } from '@/pages/MessagesPage';
+import { NotificationsPage } from '@/pages/NotificationsPage';
+import { PostDetailPage } from '@/pages/PostDetailPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { SearchPage } from '@/pages/SearchPage';
@@ -45,6 +47,8 @@ export function App() {
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/posts/:postId" element={<PostDetailPage />} />
           <Route path="/system-check" element={<SystemCheckPage />} />
         </Route>
 

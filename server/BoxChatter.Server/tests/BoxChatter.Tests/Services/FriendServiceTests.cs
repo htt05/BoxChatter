@@ -16,6 +16,7 @@ namespace BoxChatter.Tests.Services
         private readonly Mock<IUserRepository> _userRepositoryMock;
         private readonly Mock<IFriendshipRepository> _friendshipRepositoryMock;
         private readonly Mock<IPresenceTracker> _presenceTrackerMock;
+        private readonly Mock<INotificationService> _notificationServiceMock;
         private readonly Mock<IUnitOfWork> _unitOfWorkMock;
         private readonly FriendService _sut;
 
@@ -27,6 +28,7 @@ namespace BoxChatter.Tests.Services
             _userRepositoryMock = new Mock<IUserRepository>();
             _friendshipRepositoryMock = new Mock<IFriendshipRepository>();
             _presenceTrackerMock = new Mock<IPresenceTracker>();
+            _notificationServiceMock = new Mock<INotificationService>();
             _unitOfWorkMock = new Mock<IUnitOfWork>();
 
             _presenceTrackerMock
@@ -44,6 +46,7 @@ namespace BoxChatter.Tests.Services
                 _userRepositoryMock.Object,
                 _friendshipRepositoryMock.Object,
                 _presenceTrackerMock.Object,
+                _notificationServiceMock.Object,
                 _unitOfWorkMock.Object);
         }
 
@@ -91,6 +94,15 @@ namespace BoxChatter.Tests.Services
                     It.IsAny<CancellationToken>()),
                 Times.Once);
             _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _notificationServiceMock.Verify(
+                n => n.CreateAndNotifyAsync(
+                    targetId,
+                    requesterId,
+                    NotificationType.FriendRequest,
+                    requesterId,
+                    null,
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
         }
 
         [Fact]
@@ -145,6 +157,9 @@ namespace BoxChatter.Tests.Services
             // Assert
             _friendshipRepositoryMock.Verify(r => r.Remove(pending), Times.Once);
             _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _notificationServiceMock.Verify(
+                n => n.RemoveFriendRequestNotificationAsync(targetId, requesterId, It.IsAny<CancellationToken>()),
+                Times.Once);
         }
 
         [Fact]
@@ -200,6 +215,15 @@ namespace BoxChatter.Tests.Services
             pending.Status.Should().Be(FriendshipStatus.Accepted);
             _friendshipRepositoryMock.Verify(r => r.Update(pending), Times.Once);
             _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _notificationServiceMock.Verify(
+                n => n.CreateAndNotifyAsync(
+                    requesterId,
+                    addresseeId,
+                    NotificationType.FriendAccepted,
+                    addresseeId,
+                    null,
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
         }
 
         [Fact]

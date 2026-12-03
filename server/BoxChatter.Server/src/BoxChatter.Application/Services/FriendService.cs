@@ -15,6 +15,7 @@ namespace BoxChatter.Application.Services
         private readonly IUserRepository _userRepository;
         private readonly IFriendshipRepository _friendshipRepository;
         private readonly IPresenceTracker _presenceTracker;
+        private readonly INotificationService _notificationService;
         private readonly IUnitOfWork _unitOfWork;
 
         /// <summary>
@@ -23,16 +24,19 @@ namespace BoxChatter.Application.Services
         /// <param name="userRepository">The user repository.</param>
         /// <param name="friendshipRepository">The friendship repository.</param>
         /// <param name="presenceTracker">The real-time connection presence tracker.</param>
+        /// <param name="notificationService">The real-time notification service.</param>
         /// <param name="unitOfWork">The unit of work for atomic persistence.</param>
         public FriendService(
             IUserRepository userRepository,
             IFriendshipRepository friendshipRepository,
             IPresenceTracker presenceTracker,
+            INotificationService notificationService,
             IUnitOfWork unitOfWork)
         {
             _userRepository = userRepository;
             _friendshipRepository = friendshipRepository;
             _presenceTracker = presenceTracker;
+            _notificationService = notificationService;
             _unitOfWork = unitOfWork;
         }
 
@@ -206,6 +210,14 @@ namespace BoxChatter.Application.Services
             await _friendshipRepository.AddAsync(friendship, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+            await _notificationService.CreateAndNotifyAsync(
+                targetId,
+                currentUserId,
+                NotificationType.FriendRequest,
+                currentUserId,
+                null,
+                cancellationToken);
+
             var mutualCounts = await _friendshipRepository.GetMutualFriendCountsAsync(
                 currentUserId,
                 [targetId],
@@ -237,6 +249,11 @@ namespace BoxChatter.Application.Services
 
             _friendshipRepository.Remove(existing);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            await _notificationService.RemoveFriendRequestNotificationAsync(
+                targetId,
+                currentUserId,
+                cancellationToken);
         }
 
         /// <inheritdoc />
@@ -252,6 +269,14 @@ namespace BoxChatter.Application.Services
 
             _friendshipRepository.Update(friendship);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            await _notificationService.CreateAndNotifyAsync(
+                friendship.RequesterId,
+                currentUserId,
+                NotificationType.FriendAccepted,
+                currentUserId,
+                null,
+                cancellationToken);
         }
 
         /// <inheritdoc />

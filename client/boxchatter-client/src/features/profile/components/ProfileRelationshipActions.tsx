@@ -37,7 +37,7 @@ export function ProfileRelationshipActions({
   onOpenEditModal,
 }: ProfileRelationshipActionsProps) {
   const navigate = useNavigate();
-  const isMobile = useMediaQuery('(max-width: 768px)');
+  const isMobile = useMediaQuery('(max-width: 991px)');
   const openDirectMutation = useOpenDirectChat();
   const openWindow = useChatStore((state) => state.openWindow);
   const [confirmUnfriendOpened, { open: openUnfriend, close: closeUnfriend }] = useDisclosure(false);

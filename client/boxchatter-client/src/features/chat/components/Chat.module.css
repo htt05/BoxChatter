@@ -7,6 +7,11 @@
   position: relative;
 }
 
+.paneConversationsWrapper {
+  display: flex;
+  flex-shrink: 0;
+}
+
 .paneConversations {
   width: 320px;
   flex-shrink: 0;
@@ -209,19 +214,6 @@
   position: relative;
 }
 
-.emojiPopover {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 12px;
-  width: 248px;
-  background-color: var(--mantine-color-body);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-md);
-  box-shadow: var(--mantine-shadow-md);
-  padding: 8px;
-  z-index: 50;
-}
-
 .newMessagesBadge {
   position: sticky;
   bottom: 8px;
@@ -301,6 +293,13 @@
   opacity: 1;
 }
 
+.mobileChatFab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 180;
+}
+
 @media (max-width: 1180px) {
   .paneInfoOverlay {
     position: absolute;
@@ -312,7 +311,11 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 991px) {
+  .paneConversationsWrapper {
+    width: 100%;
+  }
+
   .paneConversations {
     width: 100%;
     border-right: none;

@@ -36,7 +36,7 @@ export function FriendList() {
   const blockMutation = useBlockUser();
   const openDirectMutation = useOpenDirectChat();
   const openWindow = useChatStore((state) => state.openWindow);
-  const isMobile = useMediaQuery('(max-width: 768px)');
+  const isMobile = useMediaQuery('(max-width: 991px)');
   const navigate = useNavigate();
 
   const handleOpenChat = async (friendId: string) => {

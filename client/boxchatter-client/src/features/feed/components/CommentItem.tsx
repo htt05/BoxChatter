@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActionIcon, Button, Group, Menu, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
@@ -20,6 +20,8 @@ interface CommentItemProps {
   postAuthorId: string;
   onReplyClick?: (rootCommentId: string, authorName: string) => void;
   isReply?: boolean;
+  highlightCommentId?: string | null;
+  allowAutoExpandReplies?: boolean;
 }
 
 export function CommentItem({
@@ -28,17 +30,35 @@ export function CommentItem({
   postAuthorId,
   onReplyClick,
   isReply = false,
+  highlightCommentId = null,
+  allowAutoExpandReplies = true,
 }: CommentItemProps) {
   const navigate = useNavigate();
   const currentUserId = useAuthStore((state) => state.user?.id);
+  const commentBubbleRef = useRef<HTMLDivElement | null>(null);
 
   const [isEditing, setIsEditing] = useState(false);
   const [showAllReplies, setShowAllReplies] = useState(false);
   const [deleteOpened, { open: openDelete, close: closeDelete }] = useDisclosure(false);
 
+  const isHighlighted = Boolean(highlightCommentId && comment.id === highlightCommentId);
+  const shouldForceExpandReplies =
+    !isReply &&
+    allowAutoExpandReplies &&
+    Boolean(highlightCommentId) &&
+    comment.repliesCount > comment.replies.length &&
+    !comment.replies.some((r) => r.id === highlightCommentId);
+  const effectiveShowAllReplies = showAllReplies || shouldForceExpandReplies;
+
+  useEffect(() => {
+    if (isHighlighted && commentBubbleRef.current) {
+      commentBubbleRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [isHighlighted]);
+
   const updateMutation = useUpdateComment(postId);
   const deleteMutation = useDeleteComment(postId);
-  const repliesQuery = useCommentReplies(postId, comment.id, showAllReplies);
+  const repliesQuery = useCommentReplies(postId, comment.id, effectiveShowAllReplies);
 
   const editForm = useForm<CommentFormValues>({
     initialValues: { content: comment.content },
@@ -49,7 +69,7 @@ export function CommentItem({
   const isPostOwner = currentUserId === postAuthorId;
   const canDelete = isCommentOwner || isPostOwner;
 
-  const displayedReplies = showAllReplies
+  const displayedReplies = effectiveShowAllReplies
     ? (repliesQuery.data?.pages.flatMap((p) => p.items) ?? comment.replies)
     : comment.replies;
 
@@ -85,7 +105,10 @@ export function CommentItem({
         />
 
         <Stack gap={2} style={{ flex: 1 }}>
-          <div className={classes.commentBubble}>
+          <div
+            ref={commentBubbleRef}
+            className={`${classes.commentBubble} ${isHighlighted ? classes.highlightedComment : ''}`}
+          >
             <Group justify="space-between" gap="xs" wrap="nowrap">
               <Text
                 size="xs"
@@ -192,10 +215,11 @@ export function CommentItem({
               postAuthorId={postAuthorId}
               onReplyClick={onReplyClick}
               isReply
+              highlightCommentId={highlightCommentId}
             />
           ))}
 
-          {!showAllReplies && remainingRepliesCount > 0 && (
+          {!effectiveShowAllReplies && remainingRepliesCount > 0 && (
             <Button
               variant="subtle"
               size="compact-xs"
@@ -206,7 +230,7 @@ export function CommentItem({
             </Button>
           )}
 
-          {showAllReplies && repliesQuery.hasNextPage && (
+          {effectiveShowAllReplies && repliesQuery.hasNextPage && (
             <Button
               variant="subtle"
               size="compact-xs"

@@ -62,7 +62,7 @@ export function ChatHeader({
         {variant === 'page' && onMobileBack && (
           <ActionIcon
             variant="subtle"
-            hiddenFrom="sm"
+            hiddenFrom="md"
             onClick={onMobileBack}
             aria-label="Quay lại danh sách"
           >

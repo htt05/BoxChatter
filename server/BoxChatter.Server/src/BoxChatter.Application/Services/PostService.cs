@@ -21,6 +21,7 @@ namespace BoxChatter.Application.Services
         private readonly IUserRepository _userRepository;
         private readonly IFriendshipRepository _friendshipRepository;
         private readonly IFileStorageService _fileStorageService;
+        private readonly INotificationService _notificationService;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<PostService> _logger;
 
@@ -32,6 +33,7 @@ namespace BoxChatter.Application.Services
             IUserRepository userRepository,
             IFriendshipRepository friendshipRepository,
             IFileStorageService fileStorageService,
+            INotificationService notificationService,
             IUnitOfWork unitOfWork,
             ILogger<PostService> logger)
         {
@@ -39,6 +41,7 @@ namespace BoxChatter.Application.Services
             _userRepository = userRepository;
             _friendshipRepository = friendshipRepository;
             _fileStorageService = fileStorageService;
+            _notificationService = notificationService;
             _unitOfWork = unitOfWork;
             _logger = logger;
         }
@@ -324,7 +327,19 @@ namespace BoxChatter.Application.Services
 
             await EnsureViewerCanAccessPostAsync(currentUserId, post.UserId, post.Privacy, cancellationToken);
 
-            return await _postRepository.ToggleLikeAsync(postId, currentUserId, cancellationToken);
+            var result = await _postRepository.ToggleLikeAsync(postId, currentUserId, cancellationToken);
+            if (result.IsLiked)
+            {
+                await _notificationService.CreateAndNotifyAsync(
+                    post.UserId,
+                    currentUserId,
+                    NotificationType.Like,
+                    post.Id,
+                    null,
+                    cancellationToken);
+            }
+
+            return result;
         }
 
         internal async Task EnsureViewerCanAccessPostAsync(
