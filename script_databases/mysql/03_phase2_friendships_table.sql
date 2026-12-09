@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- BoxChatter - Phase 2: Friendships & User Media Public IDs (MySQL 8.0+)
 -- Matches EF Core configuration: FriendshipConfiguration & UserConfiguration
 -- ============================================================================
@@ -30,12 +30,12 @@ DEALLOCATE PREPARE stmt;
 -- 2. Table: Friendships
 CREATE TABLE IF NOT EXISTS `Friendships`
 (
-    `Id`          CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `RequesterId` CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `AddresseeId` CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `PairUser1Id` CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci
+    `Id`          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `RequesterId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `AddresseeId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `PairUser1Id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin
         GENERATED ALWAYS AS (CASE WHEN `RequesterId` < `AddresseeId` THEN `RequesterId` ELSE `AddresseeId` END) STORED,
-    `PairUser2Id` CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci
+    `PairUser2Id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin
         GENERATED ALWAYS AS (CASE WHEN `RequesterId` < `AddresseeId` THEN `AddresseeId` ELSE `RequesterId` END) STORED,
     `Status`      INT         NOT NULL,
     `CreatedAt`   DATETIME(6) NOT NULL DEFAULT (UTC_TIMESTAMP(6)),

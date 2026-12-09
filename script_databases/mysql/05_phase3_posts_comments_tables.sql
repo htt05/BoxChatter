@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- BoxChatter - Phase 3: News Feed, Media Posts, Likes & 2-Level Comments (MySQL 8.0+)
 -- Matches EF Core configuration: Post, PostMedia, PostLike, Comment
 -- ============================================================================
@@ -7,8 +7,8 @@ USE `BoxChatterDb`;
 -- 1. Table: Posts
 CREATE TABLE IF NOT EXISTS `Posts`
 (
-    `Id`        CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `UserId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    `Id`        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `UserId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `Content`   LONGTEXT    NULL,
     `Privacy`   INT         NOT NULL,
     `IsDeleted` TINYINT(1)  NOT NULL DEFAULT 0,
@@ -47,8 +47,8 @@ DEALLOCATE PREPARE stmt;
 -- 2. Table: PostMedia
 CREATE TABLE IF NOT EXISTS `PostMedia`
 (
-    `Id`        CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `PostId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    `Id`        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `PostId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `Url`       VARCHAR(500) NOT NULL,
     `PublicId`  VARCHAR(255) NULL,
     `MediaType` INT          NOT NULL,
@@ -76,8 +76,8 @@ DEALLOCATE PREPARE stmt;
 -- 3. Table: PostLikes
 CREATE TABLE IF NOT EXISTS `PostLikes`
 (
-    `PostId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `UserId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    `PostId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `UserId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `CreatedAt` DATETIME(6) NOT NULL DEFAULT (UTC_TIMESTAMP(6)),
 
     CONSTRAINT `PK_PostLikes` PRIMARY KEY (`PostId`, `UserId`),
@@ -103,10 +103,10 @@ DEALLOCATE PREPARE stmt;
 -- 4. Table: Comments
 CREATE TABLE IF NOT EXISTS `Comments`
 (
-    `Id`              CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `PostId`          CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `UserId`          CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `ParentCommentId` CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL,
+    `Id`              CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `PostId`          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `UserId`          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `ParentCommentId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     `Content`         VARCHAR(1000) NOT NULL,
     `IsDeleted`       TINYINT(1)    NOT NULL DEFAULT 0,
     `DeletedAt`       DATETIME(6)   NULL,

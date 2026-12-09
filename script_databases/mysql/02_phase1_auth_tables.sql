@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- BoxChatter - Phase 1: Authentication & Security Core Tables (MySQL 8.0+)
 -- Matches EF Core entities: User & RefreshToken
 -- ============================================================================
@@ -7,7 +7,7 @@ USE `BoxChatterDb`;
 -- 1. Table: Users
 CREATE TABLE IF NOT EXISTS `Users`
 (
-    `Id`           CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    `Id`           CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `Username`     VARCHAR(50)  NOT NULL,
     `Email`        VARCHAR(100) NOT NULL,
     `PasswordHash` VARCHAR(255) NOT NULL,
@@ -49,8 +49,8 @@ DEALLOCATE PREPARE stmt;
 -- 2. Table: RefreshTokens
 CREATE TABLE IF NOT EXISTS `RefreshTokens`
 (
-    `Id`                  CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `UserId`              CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    `Id`                  CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `UserId`              CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `TokenHash`           VARCHAR(255) NOT NULL,
     `ExpiresAt`           DATETIME(6)  NOT NULL,
     `RevokedAt`           DATETIME(6)  NULL,
