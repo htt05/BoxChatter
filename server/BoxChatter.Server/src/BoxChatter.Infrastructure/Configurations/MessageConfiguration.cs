@@ -18,7 +18,7 @@ namespace BoxChatter.Infrastructure.Configurations
             builder.Property(m => m.Id).ValueGeneratedNever();
 
             builder.Property(m => m.Content)
-                .HasColumnType("nvarchar(max)")
+                .HasColumnType("longtext")
                 .IsRequired(false);
 
             builder.Property(m => m.MediaUrl)
@@ -38,11 +38,11 @@ namespace BoxChatter.Infrastructure.Configurations
                 .IsRequired();
 
             builder.Property(m => m.DeletedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired(false);
 
             builder.Property(m => m.CreatedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.HasOne(m => m.Conversation)

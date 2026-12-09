@@ -32,7 +32,7 @@ namespace BoxChatter.API.Controllers
         }
 
         /// <summary>
-        /// Checks API availability and SQL Server database connectivity.
+        /// Checks API availability and MySQL database connectivity.
         /// </summary>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         /// <returns>
@@ -58,7 +58,7 @@ namespace BoxChatter.API.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Database health check failed while probing SQL Server connectivity.");
+                _logger.LogWarning(ex, "Database health check failed while probing MySQL connectivity.");
             }
 
             var response = new HealthResponse

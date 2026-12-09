@@ -69,15 +69,30 @@ namespace BoxChatter.Infrastructure.Repositories
 
             if (!string.IsNullOrWhiteSpace(searchQuery))
             {
-                var escaped = searchQuery.Trim()
-                    .Replace("[", "[[]")
-                    .Replace("%", "[%]")
-                    .Replace("_", "[_]");
-                var pattern = $"%{escaped}%";
+                var trimmedQuery = searchQuery.Trim();
 
-                query = query.Where(f =>
-                    (f.RequesterId == userId && (EF.Functions.Like(f.Addressee.FullName, pattern) || EF.Functions.Like(f.Addressee.Username, pattern)))
-                    || (f.AddresseeId == userId && (EF.Functions.Like(f.Requester.FullName, pattern) || EF.Functions.Like(f.Requester.Username, pattern))));
+                if (_appDbContext.Database.IsRelational())
+                {
+                    var pattern = LikePatternHelper.BuildContainsPattern(trimmedQuery);
+
+                    query = query.Where(f =>
+                        (f.RequesterId == userId
+                            && (EF.Functions.Like(f.Addressee.FullName, pattern, LikePatternHelper.EscapeCharacter)
+                                || EF.Functions.Like(f.Addressee.Username, pattern, LikePatternHelper.EscapeCharacter)))
+                        || (f.AddresseeId == userId
+                            && (EF.Functions.Like(f.Requester.FullName, pattern, LikePatternHelper.EscapeCharacter)
+                                || EF.Functions.Like(f.Requester.Username, pattern, LikePatternHelper.EscapeCharacter))));
+                }
+                else
+                {
+                    query = query.Where(f =>
+                        (f.RequesterId == userId
+                            && (f.Addressee.FullName.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase)
+                                || f.Addressee.Username.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase)))
+                        || (f.AddresseeId == userId
+                            && (f.Requester.FullName.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase)
+                                || f.Requester.Username.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase))));
+                }
             }
 
             var friendships = await query.ToListAsync(cancellationToken);

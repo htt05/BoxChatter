@@ -53,16 +53,25 @@ namespace BoxChatter.Infrastructure.Repositories
             int limit,
             CancellationToken cancellationToken = default)
         {
-            var escaped = query
-                .Replace("[", "[[]")
-                .Replace("%", "[%]")
-                .Replace("_", "[_]");
-            var likePattern = $"%{escaped}%";
-
-            return await DbSet
+            var queryBuilder = DbSet
                 .AsNoTracking()
-                .Where(u => u.Id != currentUserId && !u.IsBot)
-                .Where(u => EF.Functions.Like(u.Username, likePattern) || EF.Functions.Like(u.FullName, likePattern))
+                .Where(u => u.Id != currentUserId && !u.IsBot);
+
+            if (_appDbContext.Database.IsRelational())
+            {
+                var likePattern = LikePatternHelper.BuildContainsPattern(query);
+                queryBuilder = queryBuilder.Where(u =>
+                    EF.Functions.Like(u.Username, likePattern, LikePatternHelper.EscapeCharacter)
+                    || EF.Functions.Like(u.FullName, likePattern, LikePatternHelper.EscapeCharacter));
+            }
+            else
+            {
+                queryBuilder = queryBuilder.Where(u =>
+                    u.Username.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || u.FullName.Contains(query, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return await queryBuilder
                 .Where(u => !_appDbContext.Friendships.Any(f =>
                     f.Status == FriendshipStatus.Blocked
                     && ((f.RequesterId == currentUserId && f.AddresseeId == u.Id)

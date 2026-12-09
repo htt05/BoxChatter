@@ -32,7 +32,7 @@ namespace BoxChatter.Infrastructure.Configurations
                 .IsRequired();
 
             builder.Property(n => n.CreatedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.HasOne(n => n.Recipient)

@@ -1,5 +1,6 @@
 using BoxChatter.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 
 namespace BoxChatter.Infrastructure.Data
 {
@@ -79,6 +80,7 @@ namespace BoxChatter.Infrastructure.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.HasCharSet("utf8mb4");
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         }
     }

@@ -1,21 +1,23 @@
 services:
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: boxchatter-sqlserver
+  mysql:
+    image: mysql:8.0
+    container_name: boxchatter-mysql
     restart: unless-stopped
     ports:
-      - "1433:1433"
+      - "3306:3306"
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
-      ACCEPT_EULA: "${ACCEPT_EULA:-Y}"
-      MSSQL_SA_PASSWORD: "${SA_PASSWORD}"
-      MSSQL_PID: "Developer"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-BoxChatterDb}"
+      MYSQL_USER: "${MYSQL_USER:-boxchatter}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD}"
     volumes:
-      - sqlserver_data:/var/opt/mssql
+      - mysql_data:/var/lib/mysql
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1",
+          "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent",
         ]
       interval: 10s
       timeout: 5s
@@ -23,4 +25,4 @@ services:
       start_period: 30s
 
 volumes:
-  sqlserver_data:
+  mysql_data:

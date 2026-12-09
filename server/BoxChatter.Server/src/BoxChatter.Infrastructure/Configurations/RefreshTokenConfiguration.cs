@@ -22,11 +22,11 @@ namespace BoxChatter.Infrastructure.Configurations
                 .HasMaxLength(255);
 
             builder.Property(rt => rt.ExpiresAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.Property(rt => rt.RevokedAt)
-                .HasColumnType("datetime2");
+                .HasColumnType("datetime(6)");
 
             builder.Property(rt => rt.ReplacedByTokenHash)
                 .HasMaxLength(255);
@@ -35,7 +35,7 @@ namespace BoxChatter.Infrastructure.Configurations
                 .HasMaxLength(50);
 
             builder.Property(rt => rt.CreatedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.HasOne(rt => rt.User)

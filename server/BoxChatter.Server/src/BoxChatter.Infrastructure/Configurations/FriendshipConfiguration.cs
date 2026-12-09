@@ -16,7 +16,7 @@ namespace BoxChatter.Infrastructure.Configurations
             {
                 tableBuilder.HasCheckConstraint(
                     "CK_Friendships_NoSelfFriendship",
-                    "[RequesterId] <> [AddresseeId]");
+                    "`RequesterId` <> `AddresseeId`");
             });
 
             builder.HasKey(f => f.Id);
@@ -27,11 +27,11 @@ namespace BoxChatter.Infrastructure.Configurations
                 .IsRequired();
 
             builder.Property(f => f.CreatedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.Property(f => f.UpdatedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.HasOne(f => f.Requester)
@@ -50,12 +50,12 @@ namespace BoxChatter.Infrastructure.Configurations
 
             builder.Property<Guid>("PairUser1Id")
                 .HasComputedColumnSql(
-                    "CASE WHEN [RequesterId] < [AddresseeId] THEN [RequesterId] ELSE [AddresseeId] END",
+                    "CASE WHEN `RequesterId` < `AddresseeId` THEN `RequesterId` ELSE `AddresseeId` END",
                     stored: true);
 
             builder.Property<Guid>("PairUser2Id")
                 .HasComputedColumnSql(
-                    "CASE WHEN [RequesterId] < [AddresseeId] THEN [AddresseeId] ELSE [RequesterId] END",
+                    "CASE WHEN `RequesterId` < `AddresseeId` THEN `AddresseeId` ELSE `RequesterId` END",
                     stored: true);
 
             builder.HasIndex("PairUser1Id", "PairUser2Id")
