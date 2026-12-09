@@ -1,5 +1,6 @@
 import { Box, SimpleGrid } from '@mantine/core';
 import type { PostMediaItem } from '@/types/post';
+import { resolveMediaUrl } from '@/utils/mediaUrl';
 import classes from './PostCard.module.css';
 
 interface PostMediaGridProps {
@@ -23,7 +24,7 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
         tabIndex={0}
         onKeyDown={(e) => e.key === 'Enter' && onImageClick(0)}
       >
-        <img src={item.url} alt="Ảnh bài viết" className={classes.mediaImage} />
+        <img src={resolveMediaUrl(item.url)} alt="Ảnh bài viết" className={classes.mediaImage} referrerPolicy="no-referrer" />
       </Box>
     );
   }
@@ -41,7 +42,7 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
             tabIndex={0}
             onKeyDown={(e) => e.key === 'Enter' && onImageClick(idx)}
           >
-            <img src={item.url} alt={`Ảnh ${idx + 1}`} className={classes.mediaImage} />
+            <img src={resolveMediaUrl(item.url)} alt={`Ảnh ${idx + 1}`} className={classes.mediaImage} referrerPolicy="no-referrer" />
           </Box>
         ))}
       </SimpleGrid>
@@ -59,7 +60,7 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
           tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && onImageClick(0)}
         >
-          <img src={mediaItems[0].url} alt="Ảnh 1" className={classes.mediaImage} />
+          <img src={resolveMediaUrl(mediaItems[0].url)} alt="Ảnh 1" className={classes.mediaImage} referrerPolicy="no-referrer" />
         </Box>
         <Box display="grid" style={{ gridTemplateRows: '1fr 1fr', gap: 6 }} h={320}>
           {mediaItems.slice(1, 3).map((item, idx) => (
@@ -71,7 +72,7 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && onImageClick(idx + 1)}
             >
-              <img src={item.url} alt={`Ảnh ${idx + 2}`} className={classes.mediaImage} />
+              <img src={resolveMediaUrl(item.url)} alt={`Ảnh ${idx + 2}`} className={classes.mediaImage} referrerPolicy="no-referrer" />
             </Box>
           ))}
         </Box>
@@ -96,7 +97,7 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
             tabIndex={0}
             onKeyDown={(e) => e.key === 'Enter' && onImageClick(idx)}
           >
-            <img src={item.url} alt={`Ảnh ${idx + 1}`} className={classes.mediaImage} />
+            <img src={resolveMediaUrl(item.url)} alt={`Ảnh ${idx + 1}`} className={classes.mediaImage} referrerPolicy="no-referrer" />
             {showMoreOverlay && (
               <div className={classes.moreOverlay}>+{remainingCount}</div>
             )}

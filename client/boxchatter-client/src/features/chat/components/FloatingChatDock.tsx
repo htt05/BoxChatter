@@ -80,26 +80,27 @@ export function FloatingChatDock() {
                     style={{ cursor: 'pointer' }}
                     onClick={() => restoreWindow(conversationId)}
                   >
-                    <Indicator
-                      disabled={unreadCount === 0}
-                      label={
-                        <Badge size="xs" color="red" variant="filled" circle>
-                          {unreadCount > 9 ? '9+' : unreadCount}
-                        </Badge>
-                      }
-                      size={16}
-                      position="top-start"
-                    >
-                      <UserAvatar
-                        src={conv?.displayAvatar}
-                        name={displayName}
-                        size={46}
-                        showStatus={conv?.type === 'Direct' && !conv?.isBlocked}
-                        isOnline={isOnline}
-                      />
-                    </Indicator>
+                    <UserAvatar
+                      src={conv?.displayAvatar}
+                      name={displayName}
+                      size={46}
+                      showStatus={conv?.type === 'Direct' && !conv?.isBlocked}
+                      isOnline={isOnline}
+                    />
                   </Box>
                 </Tooltip>
+
+                {unreadCount > 0 && (
+                  <Badge
+                    className={classes.minimizedUnreadBadge}
+                    size="xs"
+                    color="red"
+                    variant="filled"
+                    circle
+                  >
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </Badge>
+                )}
 
                 <ActionIcon
                   className={classes.minimizedCloseBtn}

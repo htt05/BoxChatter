@@ -35,8 +35,8 @@ export function ChatWindow({
   onMobileBack,
 }: ChatWindowProps) {
   const currentUserId = useAuthStore((state) => state.user?.id ?? '');
-  const themeColor = useChatStore(
-    (state) => state.themeColors[conversationId] ?? DEFAULT_CHAT_THEME,
+  const localThemeColor = useChatStore(
+    (state) => state.themeColors[conversationId],
   );
   const minimizeWindow = useChatStore((state) => state.minimizeWindow);
   const closeWindow = useChatStore((state) => state.closeWindow);
@@ -58,6 +58,7 @@ export function ChatWindow({
   });
 
   const conversation = cachedConversation ?? fallbackConversation;
+  const themeColor = conversation?.themeColor ?? localThemeColor ?? DEFAULT_CHAT_THEME;
 
   const {
     data: messagesData,

@@ -1,4 +1,5 @@
 import { Avatar, Indicator, type MantineSize } from '@mantine/core';
+import { resolveMediaUrl } from '@/utils/mediaUrl';
 
 interface UserAvatarProps {
   src?: string | null;
@@ -28,12 +29,13 @@ export function UserAvatar({
   showStatus = false,
   onClick,
 }: UserAvatarProps) {
+  const resolvedSrc = resolveMediaUrl(src);
   const avatar = (
     <Avatar
-      src={src || undefined}
+      src={resolvedSrc || undefined}
       alt={name}
       size={size}
-      radius="xl"
+      radius={9999}
       color="blue"
       onClick={onClick}
       style={onClick ? { cursor: 'pointer' } : undefined}

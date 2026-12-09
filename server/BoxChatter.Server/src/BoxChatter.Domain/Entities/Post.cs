@@ -38,6 +38,26 @@ namespace BoxChatter.Domain.Entities
         public DateTime? UpdatedAt { get; set; }
 
         /// <summary>
+        /// Gets or sets the optional external feed source type (e.g., <c>"Rss"</c>).
+        /// </summary>
+        public string? ExternalSource { get; set; }
+
+        /// <summary>
+        /// Gets or sets the optional display name of the external source (e.g., <c>"VnExpress Số hóa"</c>).
+        /// </summary>
+        public string? ExternalSourceName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the unique identifier of the item in the external source for deduplication.
+        /// </summary>
+        public string? ExternalPostId { get; set; }
+
+        /// <summary>
+        /// Gets or sets the canonical URL of the original external article.
+        /// </summary>
+        public string? ExternalUrl { get; set; }
+
+        /// <summary>
         /// Gets or sets the author user navigation property.
         /// </summary>
         public User User { get; set; } = null!;

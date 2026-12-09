@@ -84,5 +84,18 @@ namespace BoxChatter.Application.Interfaces
             Guid postId,
             Guid userId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Returns the subset of <paramref name="externalPostIds"/> that already exist for <paramref name="externalSource"/>,
+        /// including soft-deleted posts so deleted imports are not recreated.
+        /// </summary>
+        /// <param name="externalSource">The external source identifier (e.g., <c>"Rss"</c>).</param>
+        /// <param name="externalPostIds">Candidate external post identifiers.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>A set of already-persisted external post identifiers.</returns>
+        Task<HashSet<string>> GetExistingExternalPostIdsAsync(
+            string externalSource,
+            IEnumerable<string> externalPostIds,
+            CancellationToken cancellationToken = default);
     }
 }

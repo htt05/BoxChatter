@@ -33,6 +33,7 @@ export interface ConversationItem {
   type: ConversationType;
   name?: string | null;
   avatarUrl?: string | null;
+  themeColor?: string | null;
   displayName: string;
   displayAvatar?: string | null;
   isOnline: boolean;

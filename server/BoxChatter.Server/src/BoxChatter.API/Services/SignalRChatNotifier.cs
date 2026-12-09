@@ -54,6 +54,23 @@ namespace BoxChatter.API.Services
         }
 
         /// <inheritdoc />
+        public async Task NotifyConversationThemeUpdatedAsync(
+            IEnumerable<Guid> participantIds,
+            Guid conversationId,
+            string themeColor,
+            CancellationToken cancellationToken = default)
+        {
+            var groups = ToUserGroups(participantIds);
+            if (groups.Count == 0)
+            {
+                return;
+            }
+
+            await _hubContext.Clients.Groups(groups)
+                .SendAsync("ConversationThemeUpdated", conversationId, themeColor, cancellationToken);
+        }
+
+        /// <inheritdoc />
         public async Task NotifyConversationRemovedAsync(
             IEnumerable<Guid> userIds,
             Guid conversationId,

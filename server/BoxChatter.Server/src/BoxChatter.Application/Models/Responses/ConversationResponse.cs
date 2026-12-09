@@ -28,6 +28,11 @@ namespace BoxChatter.Application.Models.Responses
         public string? AvatarUrl { get; set; }
 
         /// <summary>
+        /// Gets or sets the optional shared hex theme color for this conversation.
+        /// </summary>
+        public string? ThemeColor { get; set; }
+
+        /// <summary>
         /// Gets or sets the computed display name (counterpart's full name for direct chats, or group name).
         /// </summary>
         public string DisplayName { get; set; } = string.Empty;

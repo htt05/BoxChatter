@@ -1,5 +1,5 @@
 import { AppShell, Badge, Box, Divider, Group, NavLink, Stack, Text, UnstyledButton } from '@mantine/core';
-import { Ban, Bell, Home, MessageCircle, UserPlus, Users } from 'lucide-react';
+import { Bell, Home, MessageCircle, UserPlus, Users } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useConversations } from '@/features/chat/hooks/useChat';
@@ -58,12 +58,6 @@ export function NavbarContent({ onNavigate }: NavbarSidebarProps) {
       icon: MessageCircle,
       path: '/messages',
       active: location.pathname.startsWith('/messages'),
-    },
-    {
-      label: 'Danh sách chặn',
-      icon: Ban,
-      path: '/friends?tab=blocked',
-      active: location.pathname === '/friends' && currentTab === 'blocked',
     },
   ];
 

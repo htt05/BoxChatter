@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   ActionIcon,
+  Anchor,
+  Badge,
   Button,
   Card,
   Collapse,
@@ -12,7 +14,17 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { Globe, Heart, Lock, MessageCircle, MoreHorizontal, Pencil, Trash2, Users } from 'lucide-react';
+import {
+  ExternalLink,
+  Globe,
+  Heart,
+  Lock,
+  MessageCircle,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -77,6 +89,12 @@ export function PostCard({
   const deleteMutation = useDeletePost();
 
   const isOwner = currentUserId === post.author.id;
+  const isExternalPost = Boolean(post.externalSource);
+  const safeExternalUrl =
+    post.externalUrl &&
+    (post.externalUrl.startsWith('https://') || post.externalUrl.startsWith('http://'))
+      ? post.externalUrl
+      : null;
   const contentText = post.content ?? '';
   const shouldTruncate = contentText.length > CONTENT_COLLAPSE_LIMIT && !expandedText;
   const displayedContent = shouldTruncate
@@ -115,6 +133,11 @@ export function PostCard({
                   </Tooltip>
                   <Text size="xs">·</Text>
                   {renderPrivacyBadge(post.privacy)}
+                  {isExternalPost && (
+                    <Badge size="xs" variant="light" color="blue">
+                      {post.externalSourceName ?? post.externalSource}
+                    </Badge>
+                  )}
                 </Group>
               </Stack>
             </Group>
@@ -127,9 +150,11 @@ export function PostCard({
                   </ActionIcon>
                 </Menu.Target>
                 <Menu.Dropdown>
-                  <Menu.Item leftSection={<Pencil size={14} />} onClick={openEdit}>
-                    Chỉnh sửa bài viết
-                  </Menu.Item>
+                  {!isExternalPost && (
+                    <Menu.Item leftSection={<Pencil size={14} />} onClick={openEdit}>
+                      Chỉnh sửa bài viết
+                    </Menu.Item>
+                  )}
                   <Menu.Item color="red" leftSection={<Trash2 size={14} />} onClick={openDelete}>
                     Xóa bài viết
                   </Menu.Item>
@@ -155,6 +180,20 @@ export function PostCard({
                 </Text>
               )}
             </Stack>
+          )}
+
+          {safeExternalUrl && (
+            <Anchor
+              href={safeExternalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              size="xs"
+              fw={600}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, width: 'fit-content' }}
+            >
+              <span>Đọc bài gốc</span>
+              <ExternalLink size={12} />
+            </Anchor>
           )}
 
           <PostMediaGrid

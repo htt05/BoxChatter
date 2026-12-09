@@ -56,5 +56,20 @@ namespace BoxChatter.Application.Models.Responses
         /// Gets or sets the optional UTC last-updated timestamp.
         /// </summary>
         public DateTime? UpdatedAt { get; set; }
+
+        /// <summary>
+        /// Gets or sets the optional external source type (e.g., <c>"Rss"</c>).
+        /// </summary>
+        public string? ExternalSource { get; set; }
+
+        /// <summary>
+        /// Gets or sets the optional display name of the external source.
+        /// </summary>
+        public string? ExternalSourceName { get; set; }
+
+        /// <summary>
+        /// Gets or sets the optional canonical URL of the original external article.
+        /// </summary>
+        public string? ExternalUrl { get; set; }
     }
 }

@@ -40,6 +40,7 @@ namespace BoxChatter.Infrastructure.Repositories
                     Type = c.Type,
                     Name = c.Name,
                     AvatarUrl = c.AvatarUrl,
+                    ThemeColor = c.ThemeColor,
                     UpdatedAt = c.UpdatedAt,
                     LastMessage = c.LastMessage == null
                         ? null
@@ -101,6 +102,7 @@ namespace BoxChatter.Infrastructure.Repositories
                     Type = c.Type,
                     Name = c.Name,
                     AvatarUrl = c.AvatarUrl,
+                    ThemeColor = c.ThemeColor,
                     UpdatedAt = c.UpdatedAt,
                     LastMessage = c.LastMessage == null
                         ? null
@@ -265,6 +267,7 @@ namespace BoxChatter.Infrastructure.Repositories
                 Type = projection.Type,
                 Name = projection.Name,
                 AvatarUrl = projection.AvatarUrl,
+                ThemeColor = projection.ThemeColor,
                 DisplayName = projection.Type == ConversationType.Direct
                     ? counterpart?.FullName ?? "Người dùng BoxChatter"
                     : projection.Name ?? "Nhóm chat",
@@ -287,6 +290,7 @@ namespace BoxChatter.Infrastructure.Repositories
             public ConversationType Type { get; set; }
             public string? Name { get; set; }
             public string? AvatarUrl { get; set; }
+            public string? ThemeColor { get; set; }
             public DateTime UpdatedAt { get; set; }
             public MessageSummaryResponse? LastMessage { get; set; }
             public List<ConversationParticipantResponse> Participants { get; set; } = new();

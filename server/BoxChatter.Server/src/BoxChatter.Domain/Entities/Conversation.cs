@@ -23,6 +23,11 @@ namespace BoxChatter.Domain.Entities
         public string? AvatarUrl { get; set; }
 
         /// <summary>
+        /// Gets or sets the optional shared hex theme color for this conversation (e.g., <c>#3b82f6</c>).
+        /// </summary>
+        public string? ThemeColor { get; set; }
+
+        /// <summary>
         /// Gets or sets the identifier of the latest message in this conversation for fast list previews.
         /// </summary>
         public Guid? LastMessageId { get; set; }
