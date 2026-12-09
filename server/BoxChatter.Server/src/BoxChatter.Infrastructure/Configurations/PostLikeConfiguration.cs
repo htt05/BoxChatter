@@ -17,7 +17,7 @@ namespace BoxChatter.Infrastructure.Configurations
             builder.HasKey(pl => new { pl.PostId, pl.UserId });
 
             builder.Property(pl => pl.CreatedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.HasOne(pl => pl.Post)

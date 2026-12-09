@@ -56,16 +56,16 @@ namespace BoxChatter.Infrastructure.Configurations
                 .IsRequired();
 
             builder.Property(u => u.LastSeen)
-                .HasColumnType("datetime2");
+                .HasColumnType("datetime(6)");
 
             builder.Property(u => u.IsDeleted)
                 .HasDefaultValue(false);
 
             builder.Property(u => u.DeletedAt)
-                .HasColumnType("datetime2");
+                .HasColumnType("datetime(6)");
 
             builder.Property(u => u.CreatedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.HasIndex(u => u.Username)

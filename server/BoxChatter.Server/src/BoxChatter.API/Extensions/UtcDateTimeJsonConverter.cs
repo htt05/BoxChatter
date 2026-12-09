@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace BoxChatter.API.Extensions
 {
     /// <summary>
-    /// Ensures <see cref="DateTime"/> values read from SQL Server <c>datetime2</c> columns
+    /// Ensures <see cref="DateTime"/> values read from MySQL <c>datetime(6)</c> columns
     /// with <see cref="DateTimeKind.Unspecified"/> are serialized as UTC ISO-8601 strings ending in <c>Z</c>.
     /// </summary>
     public sealed class UtcDateTimeJsonConverter : JsonConverter<DateTime>

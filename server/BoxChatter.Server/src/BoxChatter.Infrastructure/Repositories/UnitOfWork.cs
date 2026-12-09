@@ -1,7 +1,7 @@
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Domain.Exceptions;
 using BoxChatter.Infrastructure.Data;
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using Microsoft.EntityFrameworkCore;
 
 namespace BoxChatter.Infrastructure.Repositories
@@ -37,7 +37,8 @@ namespace BoxChatter.Infrastructure.Repositories
 
         private static bool IsUniqueConstraintViolation(DbUpdateException exception)
         {
-            return exception.InnerException is SqlException sqlEx && sqlEx.Number is 2601 or 2627;
+            return exception.InnerException is MySqlException mySqlEx
+                && mySqlEx.Number == (int)MySqlErrorCode.DuplicateKeyEntry;
         }
     }
 }

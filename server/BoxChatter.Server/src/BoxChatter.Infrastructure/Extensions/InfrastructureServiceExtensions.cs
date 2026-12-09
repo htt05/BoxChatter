@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Application.Models.Settings;
 using BoxChatter.Infrastructure.Data;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+using MySqlConnector;
 
 namespace BoxChatter.Infrastructure.Extensions
 {
@@ -36,12 +37,13 @@ namespace BoxChatter.Infrastructure.Extensions
                 throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
             }
 
+            var serverVersion = ResolveServerVersion(connectionString);
+
             services.AddDbContext<AppDbContext>(options =>
             {
-                options.UseSqlServer(connectionString, sqlOptions =>
+                options.UseMySql(connectionString, serverVersion, mySqlOptions =>
                 {
-                    sqlOptions.UseCompatibilityLevel(120);
-                    sqlOptions.EnableRetryOnFailure(
+                    mySqlOptions.EnableRetryOnFailure(
                         maxRetryCount: 3,
                         maxRetryDelay: TimeSpan.FromSeconds(5),
                         errorNumbersToAdd: null);
@@ -96,6 +98,25 @@ namespace BoxChatter.Infrastructure.Extensions
             }
 
             return services;
+        }
+
+        private static ServerVersion ResolveServerVersion(string connectionString)
+        {
+            try
+            {
+                var probeBuilder = new MySqlConnectionStringBuilder(connectionString)
+                {
+                    ConnectionTimeout = 2
+                };
+
+                return ServerVersion.AutoDetect(probeBuilder.ConnectionString);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning(
+                    $"MySQL ServerVersion.AutoDetect failed ({ex.Message}); falling back to MySQL 8.0.36.");
+                return new MySqlServerVersion(new Version(8, 0, 36));
+            }
         }
 
         private static void RegisterLocalFileStorage(IServiceCollection services, string? localUploadsRootPath)

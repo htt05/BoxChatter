@@ -18,7 +18,7 @@ namespace BoxChatter.Infrastructure.Configurations
             builder.Property(p => p.Id).ValueGeneratedNever();
 
             builder.Property(p => p.Content)
-                .HasColumnType("nvarchar(max)")
+                .HasColumnType("longtext")
                 .IsRequired(false);
 
             builder.Property(p => p.Privacy)
@@ -30,15 +30,15 @@ namespace BoxChatter.Infrastructure.Configurations
                 .IsRequired();
 
             builder.Property(p => p.DeletedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired(false);
 
             builder.Property(p => p.CreatedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.Property(p => p.UpdatedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired(false);
 
             builder.Property(p => p.ExternalSource)
@@ -64,7 +64,6 @@ namespace BoxChatter.Infrastructure.Configurations
 
             builder.HasIndex(p => new { p.IsDeleted, p.CreatedAt, p.Id })
                 .IsDescending(false, true, true)
-                .IncludeProperties(p => new { p.UserId, p.Privacy, p.ExternalSource })
                 .HasDatabaseName("IX_Posts_IsDeleted_CreatedAt_Id");
 
             builder.HasIndex(p => new { p.UserId, p.IsDeleted, p.CreatedAt })
@@ -73,7 +72,6 @@ namespace BoxChatter.Infrastructure.Configurations
 
             builder.HasIndex(p => new { p.ExternalSource, p.ExternalPostId })
                 .IsUnique()
-                .HasFilter("[ExternalSource] IS NOT NULL AND [ExternalPostId] IS NOT NULL")
                 .HasDatabaseName("IX_Posts_ExternalSource_ExternalPostId");
 
             builder.HasQueryFilter(p => !p.IsDeleted && !p.User.IsDeleted);

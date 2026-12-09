@@ -21,14 +21,14 @@ namespace BoxChatter.Infrastructure.Configurations
                 .IsRequired();
 
             builder.Property(cp => cp.JoinedAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired();
 
             builder.Property(cp => cp.LastReadMessageId)
                 .IsRequired(false);
 
             builder.Property(cp => cp.LastReadAt)
-                .HasColumnType("datetime2")
+                .HasColumnType("datetime(6)")
                 .IsRequired(false);
 
             builder.HasOne(cp => cp.Conversation)
