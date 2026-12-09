@@ -31,6 +31,9 @@ export interface PostItem {
   isLiked: boolean;
   createdAt: string;
   updatedAt?: string | null;
+  externalSource?: string | null;
+  externalSourceName?: string | null;
+  externalUrl?: string | null;
 }
 
 export interface CursorPagedResponse<T> {

@@ -30,6 +30,19 @@ namespace BoxChatter.Application.Interfaces
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Notifies all participants in a conversation that its shared theme color changed.
+        /// </summary>
+        /// <param name="participantIds">The participant user identifiers.</param>
+        /// <param name="conversationId">The conversation identifier.</param>
+        /// <param name="themeColor">The updated hex theme color.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        Task NotifyConversationThemeUpdatedAsync(
+            IEnumerable<Guid> participantIds,
+            Guid conversationId,
+            string themeColor,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Notifies target users that they were removed from or left a conversation.
         /// </summary>
         /// <param name="userIds">The target user identifiers.</param>

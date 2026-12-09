@@ -21,6 +21,7 @@ namespace BoxChatter.API.Controllers
         private readonly IMessageService _messageService;
         private readonly IValidator<CreateGroupConversationRequest> _createGroupValidator;
         private readonly IValidator<UpdateGroupConversationRequest> _updateGroupValidator;
+        private readonly IValidator<UpdateConversationThemeRequest> _updateThemeValidator;
         private readonly IValidator<AddParticipantsRequest> _addParticipantsValidator;
         private readonly IValidator<SendMessageRequest> _sendMessageValidator;
         private readonly IValidator<MarkAsReadRequest> _markAsReadValidator;
@@ -33,6 +34,7 @@ namespace BoxChatter.API.Controllers
             IMessageService messageService,
             IValidator<CreateGroupConversationRequest> createGroupValidator,
             IValidator<UpdateGroupConversationRequest> updateGroupValidator,
+            IValidator<UpdateConversationThemeRequest> updateThemeValidator,
             IValidator<AddParticipantsRequest> addParticipantsValidator,
             IValidator<SendMessageRequest> sendMessageValidator,
             IValidator<MarkAsReadRequest> markAsReadValidator)
@@ -41,6 +43,7 @@ namespace BoxChatter.API.Controllers
             _messageService = messageService;
             _createGroupValidator = createGroupValidator;
             _updateGroupValidator = updateGroupValidator;
+            _updateThemeValidator = updateThemeValidator;
             _addParticipantsValidator = addParticipantsValidator;
             _sendMessageValidator = sendMessageValidator;
             _markAsReadValidator = markAsReadValidator;
@@ -205,6 +208,39 @@ namespace BoxChatter.API.Controllers
 
             var currentUserId = User.GetCurrentUserId();
             var updated = await _conversationService.UpdateGroupConversationAsync(
+                currentUserId,
+                id,
+                request,
+                cancellationToken);
+
+            return Ok(updated);
+        }
+
+        /// <summary>
+        /// Updates the shared theme color of a conversation for all participants.
+        /// </summary>
+        /// <param name="id">The conversation identifier.</param>
+        /// <param name="request">The theme color payload.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>The updated conversation.</returns>
+        [HttpPut("{id:guid}/theme")]
+        [ProducesResponseType(typeof(ConversationResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ConversationResponse>> UpdateConversationTheme(
+            Guid id,
+            [FromBody] UpdateConversationThemeRequest request,
+            CancellationToken cancellationToken)
+        {
+            var validation = await _updateThemeValidator.ValidateAsync(request, cancellationToken);
+            if (!validation.IsValid)
+            {
+                return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            }
+
+            var currentUserId = User.GetCurrentUserId();
+            var updated = await _conversationService.UpdateConversationThemeAsync(
                 currentUserId,
                 id,
                 request,

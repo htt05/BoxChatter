@@ -549,6 +549,36 @@ namespace BoxChatter.Application.Services
             await _chatNotifier.NotifyMessageReadAsync(conversationId, currentUserId, message.Id, readAt, cancellationToken);
         }
 
+        /// <inheritdoc />
+        public async Task<ConversationResponse> UpdateConversationThemeAsync(
+            Guid currentUserId,
+            Guid conversationId,
+            UpdateConversationThemeRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            var conversation = await _conversationRepository.GetByIdWithParticipantsAsync(conversationId, cancellationToken)
+                ?? throw new AppException("Conversation not found.", 404);
+
+            if (!conversation.Participants.Any(p => p.UserId == currentUserId))
+            {
+                throw new AppException("You are not a participant of this conversation.", 403);
+            }
+
+            var normalizedColor = request.ThemeColor.Trim().ToLowerInvariant();
+            conversation.ThemeColor = normalizedColor;
+            _conversationRepository.Update(conversation);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            var participantIds = conversation.Participants.Select(p => p.UserId).ToList();
+            await _chatNotifier.NotifyConversationThemeUpdatedAsync(
+                participantIds,
+                conversationId,
+                normalizedColor,
+                cancellationToken);
+
+            return await LoadConversationForUserAsync(conversationId, currentUserId, cancellationToken);
+        }
+
         private async Task EnsureNoBlockedUsersAsync(
             Guid currentUserId,
             IReadOnlyCollection<Guid> targetUserIds,

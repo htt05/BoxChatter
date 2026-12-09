@@ -15,7 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
 import { GroupManagementContent } from '@/features/chat/components/GroupManagementContent';
-import { useMessages } from '@/features/chat/hooks/useChat';
+import { useMessages, useUpdateConversationTheme } from '@/features/chat/hooks/useChat';
 import { formatConversationStatus } from '@/features/chat/utils/chatHelpers';
 import { ImageLightboxModal } from '@/features/profile/components/ImageLightboxModal';
 import { CHAT_THEME_COLORS, DEFAULT_CHAT_THEME, useChatStore } from '@/stores/useChatStore';
@@ -39,10 +39,10 @@ export function ChatInfoPanel({
   const navigate = useNavigate();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const activeTheme = useChatStore(
-    (state) => state.themeColors[conversation.id] ?? DEFAULT_CHAT_THEME,
-  );
+  const localTheme = useChatStore((state) => state.themeColors[conversation.id]);
   const setThemeColor = useChatStore((state) => state.setThemeColor);
+  const updateThemeMutation = useUpdateConversationTheme();
+  const activeTheme = conversation.themeColor ?? localTheme ?? DEFAULT_CHAT_THEME;
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);
   const lastSeenByUserId = useChatStore((state) => state.lastSeenByUserId);
 
@@ -148,7 +148,13 @@ export function ChatInfoPanel({
                         selected ? classes.themeSwatchSelected : ''
                       }`}
                       style={{ backgroundColor: swatch.hex }}
-                      onClick={() => setThemeColor(conversation.id, swatch.hex)}
+                      onClick={() => {
+                        setThemeColor(conversation.id, swatch.hex);
+                        updateThemeMutation.mutate({
+                          conversationId: conversation.id,
+                          themeColor: swatch.hex,
+                        });
+                      }}
                     >
                       {selected && <Check size={14} />}
                     </button>

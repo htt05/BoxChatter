@@ -48,6 +48,7 @@ namespace BoxChatter.Infrastructure.Repositories
                 .Where(p =>
                     !blockedUserIdsQuery.Contains(p.UserId) &&
                     (p.UserId == viewerId ||
+                     (p.Privacy == PostPrivacy.Public && p.ExternalSource != null) ||
                      (friendIdsQuery.Contains(p.UserId)
                       && (p.Privacy == PostPrivacy.Public || p.Privacy == PostPrivacy.Friends))));
 
@@ -173,6 +174,34 @@ namespace BoxChatter.Infrastructure.Repositories
             };
         }
 
+        /// <inheritdoc />
+        public async Task<HashSet<string>> GetExistingExternalPostIdsAsync(
+            string externalSource,
+            IEnumerable<string> externalPostIds,
+            CancellationToken cancellationToken = default)
+        {
+            var candidateIds = externalPostIds
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
+            if (candidateIds.Count == 0)
+            {
+                return new HashSet<string>(StringComparer.Ordinal);
+            }
+
+            var existingIds = await _dbContext.Posts
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(p => p.ExternalSource == externalSource
+                    && p.ExternalPostId != null
+                    && candidateIds.Contains(p.ExternalPostId))
+                .Select(p => p.ExternalPostId!)
+                .ToListAsync(cancellationToken);
+
+            return existingIds.ToHashSet(StringComparer.Ordinal);
+        }
+
         private static IQueryable<Post> ApplyDescendingCursor(
             IQueryable<Post> query,
             DateTime? cursorCreatedAt,
@@ -222,7 +251,10 @@ namespace BoxChatter.Infrastructure.Repositories
                 CommentsCount = p.Comments.Count,
                 IsLiked = p.Likes.Any(l => l.UserId == viewerId),
                 CreatedAt = p.CreatedAt,
-                UpdatedAt = p.UpdatedAt
+                UpdatedAt = p.UpdatedAt,
+                ExternalSource = p.ExternalSource,
+                ExternalSourceName = p.ExternalSourceName,
+                ExternalUrl = p.ExternalUrl
             });
         }
 

@@ -57,6 +57,14 @@ export const chatApi = {
     return data;
   },
 
+  async updateTheme(conversationId: string, themeColor: string): Promise<ConversationItem> {
+    const { data } = await axiosClient.put<ConversationItem>(
+      `/api/conversations/${conversationId}/theme`,
+      { themeColor },
+    );
+    return data;
+  },
+
   async addParticipants(conversationId: string, userIds: string[]): Promise<ConversationItem> {
     const { data } = await axiosClient.post<ConversationItem>(
       `/api/conversations/${conversationId}/participants`,

@@ -65,6 +65,15 @@ namespace BoxChatter.Infrastructure.Extensions
 
             services.AddMemoryCache();
             services.AddHttpClient();
+            services.AddHttpClient("RssFeedClient", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("BoxChatterRssSync/1.0");
+            });
+
+            var rssSection = configuration.GetSection(RssSyncSettings.SectionName);
+            services.Configure<RssSyncSettings>(rssSection);
+            services.AddScoped<IRssFeedFetcher, RssFeedFetcher>();
 
             var aiSection = configuration.GetSection(AiSettings.SectionName);
             services.Configure<AiSettings>(aiSection);

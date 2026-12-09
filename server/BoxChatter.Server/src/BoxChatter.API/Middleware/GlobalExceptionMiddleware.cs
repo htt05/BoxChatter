@@ -46,6 +46,18 @@ namespace BoxChatter.API.Middleware
             {
                 await _next(context);
             }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                _logger.LogDebug(
+                    "Request was aborted by the client on {Method} {Path}.",
+                    context.Request.Method,
+                    context.Request.Path);
+
+                if (!context.Response.HasStarted)
+                {
+                    context.Response.StatusCode = 499;
+                }
+            }
             catch (Exception exception)
             {
                 var traceId = Activity.Current?.Id ?? context.TraceIdentifier;

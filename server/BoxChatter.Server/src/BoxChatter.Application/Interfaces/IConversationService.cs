@@ -88,5 +88,14 @@ namespace BoxChatter.Application.Interfaces
         Task<(ConversationResponse Conversation, bool IsCreated)> GetOrCreateAiBotConversationAsync(
             Guid currentUserId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Updates the shared theme color of a conversation and broadcasts the change to all participants.
+        /// </summary>
+        Task<ConversationResponse> UpdateConversationThemeAsync(
+            Guid currentUserId,
+            Guid conversationId,
+            UpdateConversationThemeRequest request,
+            CancellationToken cancellationToken = default);
     }
 }

@@ -336,3 +336,59 @@ export function useRemoveParticipant() {
     },
   });
 }
+
+export function useUpdateConversationTheme() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      conversationId,
+      themeColor,
+    }: {
+      conversationId: string;
+      themeColor: string;
+    }) => chatApi.updateTheme(conversationId, themeColor),
+    onMutate: async ({ conversationId, themeColor }) => {
+      await queryClient.cancelQueries({ queryKey: chatQueryKeys.conversations });
+      const prevConversations = queryClient.getQueryData<ConversationItem[]>(
+        chatQueryKeys.conversations,
+      );
+      const prevSingle = queryClient.getQueryData<ConversationItem>([
+        'conversation',
+        conversationId,
+      ]);
+
+      queryClient.setQueryData<ConversationItem[]>(chatQueryKeys.conversations, (old) =>
+        old?.map((conv) => (conv.id === conversationId ? { ...conv, themeColor } : conv)),
+      );
+      queryClient.setQueryData<ConversationItem>(['conversation', conversationId], (old) =>
+        old ? { ...old, themeColor } : old,
+      );
+
+      return { prevConversations, prevSingle, conversationId };
+    },
+    onSuccess: (conversation) => {
+      upsertConversationInCache(queryClient, conversation);
+      queryClient.setQueryData<ConversationItem>(
+        ['conversation', conversation.id],
+        conversation,
+      );
+    },
+    onError: (error, _vars, context) => {
+      if (context?.prevConversations) {
+        queryClient.setQueryData(chatQueryKeys.conversations, context.prevConversations);
+      }
+      if (context?.prevSingle) {
+        queryClient.setQueryData(
+          ['conversation', context.conversationId],
+          context.prevSingle,
+        );
+      }
+      notifications.show({
+        title: 'Đổi màu thất bại',
+        message: extractApiErrorMessage(error, 'Không thể cập nhật màu đoạn chat.'),
+        color: 'red',
+      });
+    },
+  });
+}

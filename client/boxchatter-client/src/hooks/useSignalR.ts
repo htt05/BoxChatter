@@ -545,6 +545,15 @@ export function useSignalR(): void {
       upsertConversationInCache(queryClient, conversation);
     });
 
+    connection.on('ConversationThemeUpdated', (conversationId: string, themeColor: string) => {
+      queryClient.setQueryData<ConversationItem[]>(['conversations'], (old) =>
+        old?.map((conv) => (conv.id === conversationId ? { ...conv, themeColor } : conv)),
+      );
+      queryClient.setQueryData<ConversationItem>(['conversation', conversationId], (old) =>
+        old ? { ...old, themeColor } : old,
+      );
+    });
+
     connection.on('ConversationRemoved', (conversationId: string) => {
       queryClient.setQueryData<ConversationItem[]>(['conversations'], (old) =>
         old?.filter((conv) => conv.id !== conversationId),
