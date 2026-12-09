@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- BoxChatter - Phase 4: Real-time Engine & Chat System (MySQL 8.0+)
 -- Matches EF Core configuration: Conversation, Message, ConversationParticipant
 -- ============================================================================
@@ -7,11 +7,11 @@ USE `BoxChatterDb`;
 -- 1. Table: Conversations
 CREATE TABLE IF NOT EXISTS `Conversations`
 (
-    `Id`            CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    `Id`            CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `Type`          INT          NOT NULL,
     `Name`          VARCHAR(100) NULL,
     `AvatarUrl`     VARCHAR(500) NULL,
-    `LastMessageId` CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL,
+    `LastMessageId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     `UpdatedAt`     DATETIME(6)  NOT NULL,
     `CreatedAt`     DATETIME(6)  NOT NULL,
 
@@ -43,9 +43,9 @@ DEALLOCATE PREPARE stmt;
 -- 2. Table: Messages
 CREATE TABLE IF NOT EXISTS `Messages`
 (
-    `Id`             CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `ConversationId` CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `SenderId`       CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    `Id`             CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `ConversationId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `SenderId`       CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `Content`        LONGTEXT     NULL,
     `MediaUrl`       VARCHAR(500) NULL,
     `MediaPublicId`  VARCHAR(255) NULL,
@@ -88,11 +88,11 @@ DEALLOCATE PREPARE stmt;
 -- 3. Table: ConversationParticipants
 CREATE TABLE IF NOT EXISTS `ConversationParticipants`
 (
-    `ConversationId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `UserId`            CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    `ConversationId`    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `UserId`            CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `Role`              INT         NOT NULL,
     `JoinedAt`          DATETIME(6) NOT NULL,
-    `LastReadMessageId` CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL,
+    `LastReadMessageId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     `LastReadAt`        DATETIME(6) NULL,
 
     CONSTRAINT `PK_ConversationParticipants` PRIMARY KEY (`ConversationId`, `UserId`),

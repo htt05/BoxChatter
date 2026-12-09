@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -18,7 +18,7 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "Users",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     Username = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     Email = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false)
@@ -54,13 +54,13 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "Friendships",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    RequesterId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    AddresseeId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    RequesterId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    AddresseeId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     Status = table.Column<int>(type: "int", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false),
-                    PairUser1Id = table.Column<Guid>(type: "char(36)", nullable: false, computedColumnSql: "CASE WHEN `RequesterId` < `AddresseeId` THEN `RequesterId` ELSE `AddresseeId` END", stored: true, collation: "ascii_general_ci"),
-                    PairUser2Id = table.Column<Guid>(type: "char(36)", nullable: false, computedColumnSql: "CASE WHEN `RequesterId` < `AddresseeId` THEN `AddresseeId` ELSE `RequesterId` END", stored: true, collation: "ascii_general_ci"),
+                    PairUser1Id = table.Column<Guid>(type: "char(36)", nullable: false, computedColumnSql: "CASE WHEN `RequesterId` < `AddresseeId` THEN `RequesterId` ELSE `AddresseeId` END", stored: true, collation: "ascii_bin"),
+                    PairUser2Id = table.Column<Guid>(type: "char(36)", nullable: false, computedColumnSql: "CASE WHEN `RequesterId` < `AddresseeId` THEN `AddresseeId` ELSE `RequesterId` END", stored: true, collation: "ascii_bin"),
                     CreatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false)
                 },
                 constraints: table =>
@@ -86,12 +86,12 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "Notifications",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    RecipientId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    ActorId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    RecipientId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    ActorId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     Type = table.Column<int>(type: "int", nullable: false),
-                    ReferenceId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    SecondaryReferenceId = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_general_ci"),
+                    ReferenceId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    SecondaryReferenceId = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_bin"),
                     IsRead = table.Column<bool>(type: "tinyint(1)", nullable: false, defaultValue: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false)
                 },
@@ -117,8 +117,8 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "Posts",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     Content = table.Column<string>(type: "longtext", nullable: true)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     Privacy = table.Column<int>(type: "int", nullable: false),
@@ -151,8 +151,8 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "RefreshTokens",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     TokenHash = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: false)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     ExpiresAt = table.Column<DateTime>(type: "datetime(6)", nullable: false),
@@ -179,10 +179,10 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "Comments",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    PostId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    ParentCommentId = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_general_ci"),
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    PostId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    ParentCommentId = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_bin"),
                     Content = table.Column<string>(type: "varchar(1000)", maxLength: 1000, nullable: false)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     IsDeleted = table.Column<bool>(type: "tinyint(1)", nullable: false, defaultValue: false),
@@ -218,8 +218,8 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "PostLikes",
                 columns: table => new
                 {
-                    PostId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    PostId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     CreatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false)
                 },
                 constraints: table =>
@@ -244,8 +244,8 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "PostMedia",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    PostId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    PostId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     Url = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     PublicId = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: true)
@@ -271,11 +271,11 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "ConversationParticipants",
                 columns: table => new
                 {
-                    ConversationId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    ConversationId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    UserId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     Role = table.Column<int>(type: "int", nullable: false),
                     JoinedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false),
-                    LastReadMessageId = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_general_ci"),
+                    LastReadMessageId = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_bin"),
                     LastReadAt = table.Column<DateTime>(type: "datetime(6)", nullable: true)
                 },
                 constraints: table =>
@@ -294,7 +294,7 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "Conversations",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     Type = table.Column<int>(type: "int", nullable: false),
                     Name = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: true)
                         .Annotation("MySql:CharSet", "utf8mb4"),
@@ -302,7 +302,7 @@ namespace BoxChatter.Infrastructure.Migrations
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     ThemeColor = table.Column<string>(type: "varchar(16)", maxLength: 16, nullable: true)
                         .Annotation("MySql:CharSet", "utf8mb4"),
-                    LastMessageId = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_general_ci"),
+                    LastMessageId = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_bin"),
                     UpdatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false)
                 },
@@ -316,9 +316,9 @@ namespace BoxChatter.Infrastructure.Migrations
                 name: "Messages",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    ConversationId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
-                    SenderId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    ConversationId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
+                    SenderId = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_bin"),
                     Content = table.Column<string>(type: "longtext", nullable: true)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     MediaUrl = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: true)

@@ -81,6 +81,7 @@ namespace BoxChatter.Infrastructure.Data
         {
             base.OnModelCreating(modelBuilder);
             modelBuilder.HasCharSet("utf8mb4");
+            modelBuilder.UseGuidCollation("ascii_bin");
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         }
     }

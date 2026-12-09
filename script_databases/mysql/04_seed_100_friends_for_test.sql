@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- BoxChatter - Seed 100 Users & Accepted Friendships for Testing (MySQL 8.0+)
 -- Target UserId: 01a21be4-5d68-76ab-a961-bb4b86ba34a4
 -- Idempotent: Safe to re-run without duplicate key errors.
@@ -11,7 +11,7 @@ DELIMITER $$
 
 CREATE PROCEDURE `sp_seed_100_friends_for_test`()
 BEGIN
-    DECLARE v_target_user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci DEFAULT '01a21be4-5d68-76ab-a961-bb4b86ba34a4';
+    DECLARE v_target_user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT '01a21be4-5d68-76ab-a961-bb4b86ba34a4';
     DECLARE v_default_password_hash VARCHAR(255) DEFAULT '$2a$11$dHMReThD./Z7WIzrk.RkV.cf2oz9SJVnArJZg285eRw7yMoJaC/Ya';
     DECLARE v_now DATETIME(6) DEFAULT UTC_TIMESTAMP(6);
     DECLARE v_target_exists INT DEFAULT 0;
@@ -24,9 +24,9 @@ BEGIN
     DECLARE v_is_online TINYINT(1);
     DECLARE v_last_seen DATETIME(6);
     DECLARE v_created_at DATETIME(6);
-    DECLARE v_seed_user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci;
-    DECLARE v_requester_id CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci;
-    DECLARE v_addressee_id CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci;
+    DECLARE v_seed_user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin;
+    DECLARE v_requester_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin;
+    DECLARE v_addressee_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin;
     DECLARE v_friendship_time DATETIME(6);
     DECLARE v_friendship_exists INT DEFAULT 0;
 
@@ -51,8 +51,8 @@ BEGIN
         SET v_suffix = LPAD(CAST(v_index AS CHAR), 3, '0');
         SET v_username = CONCAT('seed_friend_', v_suffix);
         SET v_email = CONCAT('seed_friend_', v_suffix, '@boxchatter.local');
-        SET v_full_name = CONCAT('Bạn Bè Test ', v_suffix);
-        SET v_bio = CONCAT('Tài khoản test #', v_suffix, ' (Phase 2 Friend Graph)');
+        SET v_full_name = CONCAT('Báº¡n BÃ¨ Test ', v_suffix);
+        SET v_bio = CONCAT('TÃ i khoáº£n test #', v_suffix, ' (Phase 2 Friend Graph)');
         SET v_is_online = IF(MOD(v_index, 3) = 0, 1, 0);
         SET v_last_seen = DATE_SUB(v_now, INTERVAL (v_index * 5) MINUTE);
         SET v_created_at = DATE_SUB(v_now, INTERVAL v_index DAY);

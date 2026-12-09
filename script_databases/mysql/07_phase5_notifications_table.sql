@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- BoxChatter - Phase 5: Real-time Notifications & UX Polish (MySQL 8.0+)
 -- Matches EF Core configuration: NotificationConfiguration
 -- ============================================================================
@@ -7,12 +7,12 @@ USE `BoxChatterDb`;
 -- 1. Table: Notifications
 CREATE TABLE IF NOT EXISTS `Notifications`
 (
-    `Id`                   CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `RecipientId`          CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `ActorId`              CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    `Id`                   CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `RecipientId`          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `ActorId`              CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `Type`                 INT         NOT NULL,
-    `ReferenceId`          CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
-    `SecondaryReferenceId` CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NULL,
+    `ReferenceId`          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `SecondaryReferenceId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     `IsRead`               TINYINT(1)  NOT NULL DEFAULT 0,
     `CreatedAt`            DATETIME(6) NOT NULL,
 

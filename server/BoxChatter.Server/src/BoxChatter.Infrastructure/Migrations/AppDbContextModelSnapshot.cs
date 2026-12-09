@@ -21,6 +21,7 @@ namespace BoxChatter.Infrastructure.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             MySqlModelBuilderExtensions.HasCharSet(modelBuilder, "utf8mb4");
+            MySqlModelBuilderExtensions.UseGuidCollation(modelBuilder, "ascii_bin");
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
             modelBuilder.Entity("BoxChatter.Domain.Entities.Comment", b =>
