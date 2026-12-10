@@ -35,8 +35,8 @@ export function useRegister() {
     onSuccess: (data) => {
       setAuth(data.accessToken, data.user);
       notifications.show({
-        title: 'Welcome to BoxChatter',
-        message: 'Your account has been created.',
+        title: 'Chào mừng đến với BoxChatter',
+        message: 'Tài khoản của bạn đã được tạo thành công.',
         color: 'green',
       });
       navigate('/', { replace: true });
@@ -75,8 +75,8 @@ export function useChangePassword(onSuccessCallback?: () => void) {
     mutationFn: (payload: ChangePasswordRequest) => authApi.changePassword(payload),
     onSuccess: () => {
       notifications.show({
-        title: 'Password updated',
-        message: 'Your password was changed. Please sign in again.',
+        title: 'Đã cập nhật mật khẩu',
+        message: 'Mật khẩu của bạn đã được thay đổi. Vui lòng đăng nhập lại.',
         color: 'green',
       });
       onSuccessCallback?.();

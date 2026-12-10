@@ -12,7 +12,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
+import { useDebouncedValue } from '@mantine/hooks';
 import { Ban, MessageCircle, MoreHorizontal, Search, User, UserMinus, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
@@ -20,6 +20,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useOpenDirectChat } from '@/features/chat/hooks/useChat';
 import { useBlockUser, useFriends, useUnfriend } from '@/features/friends/hooks/useFriends';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useChatStore } from '@/stores/useChatStore';
 import type { FriendItem } from '@/types/friend';
 
@@ -36,7 +37,7 @@ export function FriendList() {
   const blockMutation = useBlockUser();
   const openDirectMutation = useOpenDirectChat();
   const openWindow = useChatStore((state) => state.openWindow);
-  const isMobile = useMediaQuery('(max-width: 991px)');
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
 
   const handleOpenChat = async (friendId: string) => {
@@ -77,7 +78,7 @@ export function FriendList() {
       />
 
       {isLoading ? (
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
           {Array.from({ length: 4 }).map((_, idx) => (
             <Card key={idx} p="md">
               <Group gap="sm">
@@ -101,7 +102,7 @@ export function FriendList() {
           }
         />
       ) : (
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
           {friends.map((friend) => (
             <Card key={friend.id} p="md">
               <Group justify="space-between" wrap="nowrap">
@@ -138,7 +139,13 @@ export function FriendList() {
 
                 <Menu position="bottom-end">
                   <Menu.Target>
-                    <ActionIcon variant="subtle" color="gray" aria-label="Tùy chọn bạn bè">
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      size={isMobile ? 40 : 'lg'}
+                      style={{ flexShrink: 0 }}
+                      aria-label="Tùy chọn bạn bè"
+                    >
                       <MoreHorizontal size={18} />
                     </ActionIcon>
                   </Menu.Target>

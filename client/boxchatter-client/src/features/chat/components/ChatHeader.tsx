@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
 import { formatConversationStatus } from '@/features/chat/utils/chatHelpers';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useChatStore } from '@/stores/useChatStore';
 import type { ConversationItem } from '@/types/chat';
 
@@ -31,6 +32,7 @@ export function ChatHeader({
   onMobileBack,
 }: ChatHeaderProps) {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);
   const lastSeenByUserId = useChatStore((state) => state.lastSeenByUserId);
 
@@ -62,11 +64,12 @@ export function ChatHeader({
         {variant === 'page' && onMobileBack && (
           <ActionIcon
             variant="subtle"
-            hiddenFrom="md"
+            size={40}
+            hiddenFrom="sm"
             onClick={onMobileBack}
             aria-label="Quay lại danh sách"
           >
-            <ArrowLeft size={18} />
+            <ArrowLeft size={20} />
           </ActionIcon>
         )}
 
@@ -108,6 +111,7 @@ export function ChatHeader({
           <Tooltip label="Thông tin đoạn chat">
             <ActionIcon
               variant={infoPanelOpen ? 'light' : 'subtle'}
+              size={isMobile ? 40 : 'lg'}
               onClick={onToggleInfoPanel}
               aria-label="Thông tin đoạn chat"
             >

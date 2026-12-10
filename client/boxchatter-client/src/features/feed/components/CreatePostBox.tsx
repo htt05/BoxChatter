@@ -16,8 +16,8 @@ export function CreatePostBox() {
 
   return (
     <>
-      <Card p="md">
-        <Group gap="sm">
+      <Card p={{ base: 'sm', sm: 'md' }}>
+        <Group gap="sm" wrap="nowrap">
           <UserAvatar src={user.avatarUrl} name={user.fullName} size={40} />
           <button type="button" className={classes.composerTrigger} onClick={open}>
             {user.fullName} ơi, bạn đang nghĩ gì thế?

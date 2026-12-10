@@ -10,6 +10,12 @@
   transition: background-color 150ms ease, color 150ms ease;
 }
 
+@media (max-width: 61.99em) {
+  .headerNavBtn {
+    min-width: 52px;
+  }
+}
+
 .headerNavBtn:hover {
   background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
   color: var(--mantine-color-text);
@@ -51,4 +57,51 @@
 
 .profileCardLink:hover {
   background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+
+.mobileBottomNav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 190;
+  background-color: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.mobileBottomNavInner {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: 56px;
+}
+
+.mobileBottomNavItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--mantine-color-dimmed);
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.mobileBottomNavItem:active {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+
+.mobileBottomNavItemActive {
+  color: var(--mantine-color-blue-filled);
+}
+
+.mobileBottomNavLabel {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -1,5 +1,5 @@
-import { ActionIcon, Button, Group, Menu } from '@mantine/core';
-import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { ActionIcon, Button, Flex, Menu } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import {
   Ban,
   Check,
@@ -24,6 +24,7 @@ import {
   useUnblockUser,
   useUnfriend,
 } from '@/features/friends/hooks/useFriends';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useChatStore } from '@/stores/useChatStore';
 import type { UserProfile } from '@/types/user';
 
@@ -37,7 +38,7 @@ export function ProfileRelationshipActions({
   onOpenEditModal,
 }: ProfileRelationshipActionsProps) {
   const navigate = useNavigate();
-  const isMobile = useMediaQuery('(max-width: 991px)');
+  const isMobile = useIsMobile();
   const openDirectMutation = useOpenDirectChat();
   const openWindow = useChatStore((state) => state.openWindow);
   const [confirmUnfriendOpened, { open: openUnfriend, close: closeUnfriend }] = useDisclosure(false);
@@ -55,9 +56,9 @@ export function ProfileRelationshipActions({
 
   return (
     <>
-      <Group gap="xs">
+      <Flex gap="xs" wrap="wrap" justify={{ base: 'center', sm: 'flex-end' }}>
         {isSelf && (
-          <Button leftSection={<Pencil size={15} />} onClick={onOpenEditModal}>
+          <Button leftSection={<Pencil size={15} />} mih={{ base: 40, sm: 36 }} onClick={onOpenEditModal}>
             Chỉnh sửa trang cá nhân
           </Button>
         )}
@@ -162,7 +163,7 @@ export function ProfileRelationshipActions({
         {!isSelf && profile.relationshipStatus !== 'BlockedByMe' && (
           <Menu position="bottom-end">
             <Menu.Target>
-              <ActionIcon variant="default" size="lg" aria-label="Tùy chọn khác">
+              <ActionIcon variant="default" size={isMobile ? 40 : 'lg'} aria-label="Tùy chọn khác">
                 <MoreHorizontal size={18} />
               </ActionIcon>
             </Menu.Target>
@@ -173,7 +174,7 @@ export function ProfileRelationshipActions({
             </Menu.Dropdown>
           </Menu>
         )}
-      </Group>
+      </Flex>
 
       <ConfirmModal
         opened={confirmUnfriendOpened}

@@ -16,7 +16,7 @@ export function ProfileFriendsGrid({ userId, enabled = true }: ProfileFriendsGri
 
   if (isLoading) {
     return (
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
         {Array.from({ length: 4 }).map((_, index) => (
           <Card key={index} p="md">
             <Group gap="sm">
@@ -43,7 +43,7 @@ export function ProfileFriendsGrid({ userId, enabled = true }: ProfileFriendsGri
   }
 
   return (
-    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+    <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
       {friends.map((friend) => (
         <Card
           key={friend.id}

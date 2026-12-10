@@ -1,57 +1,26 @@
 import { useState } from 'react';
-import {
-  ActionIcon,
-  Badge,
-  Box,
-  Divider,
-  Group,
-  Loader,
-  Mark,
-  Popover,
-  ScrollArea,
-  Stack,
-  Text,
-  TextInput,
-  UnstyledButton,
-} from '@mantine/core';
-import { useClickOutside, useDebouncedValue } from '@mantine/hooks';
-import { Search, UserPlus, X } from 'lucide-react';
+import { ActionIcon, Box, Drawer, Popover, TextInput, Tooltip } from '@mantine/core';
+import { useClickOutside, useDebouncedValue, useDisclosure } from '@mantine/hooks';
+import { Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useSendFriendRequest } from '@/features/friends/hooks/useFriends';
+import { SearchResultsPanel } from '@/features/layout/components/SearchResultsPanel';
 import { useUserSearch } from '@/features/profile/hooks/useProfile';
-import classes from '@/features/layout/components/MainLayout.module.css';
+import { useIsMobile } from '@/hooks/useResponsive';
 
-function HighlightMatch({ text, query }: { text: string; query: string }) {
-  const trimmed = query.trim();
-  if (trimmed.length < 2) {
-    return <>{text}</>;
-  }
-
-  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const regex = new RegExp(`(${escaped})`, 'ig');
-  const parts = text.split(regex);
-
-  return (
-    <>
-      {parts.map((part, idx) =>
-        part.toLowerCase() === trimmed.toLowerCase() ? (
-          <Mark key={`${part}-${idx}`}>{part}</Mark>
-        ) : (
-          <span key={`${part}-${idx}`}>{part}</span>
-        ),
-      )}
-    </>
-  );
+interface HeaderSearchBarProps {
+  mode?: 'inline' | 'icon';
 }
 
-export function HeaderSearchBar() {
+export function HeaderSearchBar({ mode = 'inline' }: HeaderSearchBarProps) {
+  const isMobile = useIsMobile();
   const [query, setQuery] = useState('');
-  const [opened, setOpened] = useState(false);
+  const [popoverOpened, setPopoverOpened] = useState(false);
+  const [drawerOpened, { open: openDrawer, close: closeDrawer }] = useDisclosure(false);
   const [debouncedQuery] = useDebouncedValue(query, 300);
   const navigate = useNavigate();
 
-  const containerRef = useClickOutside(() => setOpened(false));
+  const containerRef = useClickOutside(() => setPopoverOpened(false));
   const { data: results = [], isFetching } = useUserSearch(debouncedQuery, 10);
   const sendRequestMutation = useSendFriendRequest();
 
@@ -62,176 +31,134 @@ export function HeaderSearchBar() {
     if (!query.trim()) {
       return;
     }
-    setOpened(false);
+    setPopoverOpened(false);
+    closeDrawer();
     navigate(`/search?q=${encodeURIComponent(query.trim())}`);
   };
+
+  const handleSelectUser = (userId: string) => {
+    setPopoverOpened(false);
+    closeDrawer();
+    navigate(`/profile/${userId}`);
+  };
+
+  const renderInput = (autoFocus = false) => (
+    <TextInput
+      id={mode === 'icon' ? 'mobile-global-search' : 'header-global-search'}
+      name="headerSearch"
+      placeholder="Tìm kiếm bạn bè..."
+      size="sm"
+      autoFocus={autoFocus}
+      value={query}
+      onFocus={() => setPopoverOpened(true)}
+      onChange={(event) => {
+        setQuery(event.currentTarget.value);
+        setPopoverOpened(true);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          handleOpenSearchPage();
+        }
+      }}
+      leftSection={<Search size={15} />}
+      rightSection={
+        query.length > 0 ? (
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size={isMobile ? 40 : 'sm'}
+            onClick={() => {
+              setQuery('');
+              setPopoverOpened(false);
+            }}
+            aria-label="Xóa từ khóa"
+          >
+            <X size={14} />
+          </ActionIcon>
+        ) : null
+      }
+      rightSectionWidth={query.length > 0 ? (isMobile ? 44 : 32) : 12}
+    />
+  );
+
+  if (mode === 'icon') {
+    return (
+      <>
+        <Tooltip label="Tìm kiếm">
+          <ActionIcon
+            variant="default"
+            size={40}
+            onClick={openDrawer}
+            aria-label="Tìm kiếm bạn bè"
+          >
+            <Search size={18} />
+          </ActionIcon>
+        </Tooltip>
+
+        <Drawer
+          opened={drawerOpened}
+          onClose={closeDrawer}
+          position="top"
+          size="auto"
+          title="Tìm kiếm"
+          padding="md"
+        >
+          <Box pb="xs">
+            {renderInput(true)}
+          </Box>
+          {query.trim().length > 0 && (
+            <Box mt="xs">
+              <SearchResultsPanel
+                query={query}
+                trimmedDebounced={trimmed}
+                canQuery={canQuery}
+                isFetching={isFetching}
+                results={results}
+                pendingUserId={
+                  sendRequestMutation.isPending ? (sendRequestMutation.variables ?? null) : null
+                }
+                onSelectUser={handleSelectUser}
+                onSendFriendRequest={(userId) => sendRequestMutation.mutate(userId)}
+                onOpenSearchPage={handleOpenSearchPage}
+                maxHeight="55dvh"
+              />
+            </Box>
+          )}
+        </Drawer>
+      </>
+    );
+  }
 
   return (
     <Box
       ref={containerRef}
       pos="relative"
-      flex={{ base: 1, sm: 'initial' }}
-      miw={110}
-      w={{ base: '100%', sm: 260, md: 300 }}
-      maw={{ base: 220, sm: 260, md: 300 }}
+      w={{ sm: 190, md: 260, lg: 320 }}
+      style={{ minWidth: 0 }}
     >
       <Popover
-        opened={opened && query.trim().length > 0}
+        opened={popoverOpened && query.trim().length > 0}
         position="bottom-start"
         width="auto"
         shadow="md"
       >
-        <Popover.Target>
-          <TextInput
-            id="header-global-search"
-            name="headerSearch"
-            placeholder="Tìm kiếm bạn bè..."
-            size="sm"
-            value={query}
-            onFocus={() => setOpened(true)}
-            onChange={(event) => {
-              setQuery(event.currentTarget.value);
-              setOpened(true);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                handleOpenSearchPage();
-              }
-            }}
-            leftSection={<Search size={15} />}
-            rightSection={
-              <Group gap={2} wrap="nowrap" pr={4}>
-                {query.length > 0 && (
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                    onClick={() => {
-                      setQuery('');
-                      setOpened(false);
-                    }}
-                    aria-label="Xóa từ khóa"
-                  >
-                    <X size={14} />
-                  </ActionIcon>
-                )}
-              </Group>
+        <Popover.Target>{renderInput(false)}</Popover.Target>
+
+        <Popover.Dropdown p="xs" w={360}>
+          <SearchResultsPanel
+            query={query}
+            trimmedDebounced={trimmed}
+            canQuery={canQuery}
+            isFetching={isFetching}
+            results={results}
+            pendingUserId={
+              sendRequestMutation.isPending ? (sendRequestMutation.variables ?? null) : null
             }
-            rightSectionWidth={query.length > 0 ? 32 : 12}
+            onSelectUser={handleSelectUser}
+            onSendFriendRequest={(userId) => sendRequestMutation.mutate(userId)}
+            onOpenSearchPage={handleOpenSearchPage}
           />
-        </Popover.Target>
-
-        <Popover.Dropdown p="xs" w={{ base: 'calc(100vw - 24px)', sm: 360 }}>
-          <Stack gap="xs">
-            <Group justify="space-between" px={4}>
-              <Text size="xs" fw={600} c="dimmed">
-                Gợi ý người dùng
-              </Text>
-              {canQuery && !isFetching && (
-                <Text size="xs" c="dimmed">
-                  {results.length} / 10 tối đa
-                </Text>
-              )}
-            </Group>
-
-            {!canQuery ? (
-              <Text size="xs" c="dimmed" ta="center" py="sm">
-                Nhập ít nhất 2 ký tự để tìm kiếm
-              </Text>
-            ) : isFetching ? (
-              <Group justify="center" py="md">
-                <Loader size="xs" />
-                <Text size="xs" c="dimmed">
-                  Đang tìm kiếm...
-                </Text>
-              </Group>
-            ) : results.length === 0 ? (
-              <Text size="xs" c="dimmed" ta="center" py="md">
-                Không tìm thấy người dùng phù hợp
-              </Text>
-            ) : (
-              <ScrollArea.Autosize mah={340}>
-                <Stack gap={4}>
-                  {results.map((item) => (
-                    <Group
-                      key={item.id}
-                      justify="space-between"
-                      wrap="nowrap"
-                      className={classes.searchResultRow}
-                      onClick={() => {
-                        setOpened(false);
-                        navigate(`/profile/${item.id}`);
-                      }}
-                    >
-                      <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
-                        <UserAvatar
-                          src={item.avatarUrl}
-                          name={item.fullName}
-                          size={36}
-                          showStatus
-                          isOnline={item.isOnline}
-                        />
-                        <Box style={{ minWidth: 0 }}>
-                          <Text size="sm" fw={600} truncate>
-                            <HighlightMatch text={item.fullName} query={trimmed} />
-                          </Text>
-                          <Text size="xs" c="dimmed" truncate>
-                            @<HighlightMatch text={item.username} query={trimmed} />
-                            {item.mutualFriendsCount > 0 ? ` · ${item.mutualFriendsCount} bạn chung` : ''}
-                          </Text>
-                        </Box>
-                      </Group>
-
-                      {item.relationshipStatus === 'Friends' ? (
-                        <Badge size="xs" variant="light" color="green">
-                          Bạn bè
-                        </Badge>
-                      ) : item.relationshipStatus === 'PendingSent' ? (
-                        <Badge size="xs" variant="light" color="gray">
-                          Đã gửi
-                        </Badge>
-                      ) : item.relationshipStatus === 'PendingReceived' ? (
-                        <Badge size="xs" variant="light" color="blue">
-                          Chờ duyệt
-                        </Badge>
-                      ) : item.relationshipStatus === 'None' ? (
-                        <ActionIcon
-                          variant="light"
-                          color="blue"
-                          size="sm"
-                          title="Thêm bạn bè"
-                          loading={sendRequestMutation.isPending && sendRequestMutation.variables === item.id}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            sendRequestMutation.mutate(item.id);
-                          }}
-                        >
-                          <UserPlus size={14} />
-                        </ActionIcon>
-                      ) : null}
-                    </Group>
-                  ))}
-                </Stack>
-              </ScrollArea.Autosize>
-            )}
-
-            {canQuery && (
-              <>
-                <Divider />
-                <UnstyledButton
-                  onClick={handleOpenSearchPage}
-                  ta="center"
-                  py={4}
-                  style={{ borderRadius: 'var(--mantine-radius-sm)' }}
-                >
-                  <Text size="xs" fw={600} c="blue">
-                    Xem tất cả kết quả cho &ldquo;{query.trim()}&rdquo;
-                  </Text>
-                </UnstyledButton>
-              </>
-            )}
-          </Stack>
         </Popover.Dropdown>
       </Popover>
     </Box>

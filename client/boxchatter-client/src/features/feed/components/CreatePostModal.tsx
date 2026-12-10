@@ -21,6 +21,7 @@ import { Globe, ImagePlus, Lock, Upload, Users, X } from 'lucide-react';
 import { mediaApi } from '@/api/mediaApi';
 import { EmojiPickerButton } from '@/components/ui/EmojiPickerButton';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useCreatePost, useUpdatePost } from '@/features/feed/hooks/usePosts';
 import { postFormSchema, type PostFormValues } from '@/features/feed/schemas/postSchemas';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -372,12 +373,15 @@ function CreatePostModalBody({
 }
 
 export function CreatePostModal({ opened, onClose, editingPost }: CreatePostModalProps) {
+  const isMobile = useIsMobile();
+
   return (
     <Modal
       opened={opened}
       onClose={onClose}
       title={editingPost ? 'Chỉnh sửa bài viết' : 'Tạo bài viết'}
       size="lg"
+      fullScreen={isMobile}
     >
       {opened && (
         <CreatePostModalBody

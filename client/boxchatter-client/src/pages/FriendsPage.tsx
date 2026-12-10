@@ -6,6 +6,7 @@ import { FriendList } from '@/features/friends/components/FriendList';
 import { FriendRequestList } from '@/features/friends/components/FriendRequestList';
 import { FriendSuggestionList } from '@/features/friends/components/FriendSuggestionList';
 import { useFriendRequests, useFriends } from '@/features/friends/hooks/useFriends';
+import classes from '@/features/profile/components/Profile.module.css';
 
 type FriendsTabKey = 'requests' | 'suggestions' | 'all' | 'blocked';
 
@@ -26,12 +27,12 @@ export function FriendsPage() {
 
   return (
     <Stack gap="md">
-      <Card p="lg">
+      <Card p={{ base: 'sm', sm: 'lg' }}>
         <Stack gap="md">
           <Title order={3}>Bạn bè</Title>
 
           <Tabs value={activeTab} onChange={handleTabChange}>
-            <Tabs.List mb="md">
+            <Tabs.List mb="md" className={classes.tabsListScrollable}>
               <Tabs.Tab value="all" leftSection={<Users size={16} />}>
                 <Group gap={6}>
                   <span>Tất cả bạn bè</span>

@@ -21,6 +21,7 @@ import { useAiBotProfile, useOpenAiBotChat } from '@/features/chat/hooks/useChat
 import { formatLastMessagePreview } from '@/features/chat/utils/chatHelpers';
 import { formatRelativeTime } from '@/features/feed/utils/dateTime';
 import { useNotificationSound } from '@/hooks/useNotificationSound';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useChatStore } from '@/stores/useChatStore';
 import type { ConversationItem } from '@/types/chat';
 
@@ -45,6 +46,7 @@ export function ConversationList({
   onOpenNewMessage,
   onOpenCreateGroup,
 }: ConversationListProps) {
+  const isMobile = useIsMobile();
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search, 200);
   const [filter, setFilter] = useState<ConversationFilter>('all');
@@ -92,7 +94,7 @@ export function ConversationList({
               <ActionIcon
                 variant={isMuted ? 'subtle' : 'light'}
                 color={isMuted ? 'gray' : 'blue'}
-                size="md"
+                size={isMobile ? 40 : 'lg'}
                 onClick={toggleMuted}
                 aria-label={isMuted ? 'Bật âm thanh tin nhắn' : 'Tắt âm thanh tin nhắn'}
               >
@@ -102,7 +104,7 @@ export function ConversationList({
             <Tooltip label="Soạn tin nhắn mới">
               <ActionIcon
                 variant="light"
-                size="md"
+                size={isMobile ? 40 : 'lg'}
                 onClick={onOpenNewMessage}
                 aria-label="Soạn tin nhắn mới"
               >
@@ -112,7 +114,7 @@ export function ConversationList({
             <Tooltip label="Tạo nhóm chat">
               <ActionIcon
                 variant="light"
-                size="md"
+                size={isMobile ? 40 : 'lg'}
                 onClick={onOpenCreateGroup}
                 aria-label="Tạo nhóm chat"
               >

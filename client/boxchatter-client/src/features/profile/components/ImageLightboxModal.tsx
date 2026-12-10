@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActionIcon, Box, Group, Image, Modal, Text } from '@mantine/core';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { resolveMediaUrl } from '@/utils/mediaUrl';
 
 export interface LightboxImageItem {
@@ -68,7 +69,7 @@ function LightboxBody({
             <ActionIcon
               variant="filled"
               color="dark"
-              size="lg"
+              size={44}
               radius="xl"
               pos="absolute"
               top="50%"
@@ -79,13 +80,13 @@ function LightboxBody({
               }
               aria-label="Ảnh trước"
             >
-              <ChevronLeft size={20} />
+              <ChevronLeft size={22} />
             </ActionIcon>
 
             <ActionIcon
               variant="filled"
               color="dark"
-              size="lg"
+              size={44}
               radius="xl"
               pos="absolute"
               top="50%"
@@ -94,7 +95,7 @@ function LightboxBody({
               onClick={() => setCurrentIndex((prev) => (prev + 1) % resolvedImages.length)}
               aria-label="Ảnh tiếp theo"
             >
-              <ChevronRight size={20} />
+              <ChevronRight size={22} />
             </ActionIcon>
           </>
         )}
@@ -137,6 +138,7 @@ export function ImageLightboxModal({
   images,
   initialIndex = 0,
 }: ImageLightboxModalProps) {
+  const isMobile = useIsMobile();
   const resolvedImages: LightboxImageItem[] =
     images && images.length > 0
       ? images
@@ -149,7 +151,14 @@ export function ImageLightboxModal({
   }
 
   return (
-    <Modal opened={opened} onClose={onClose} withCloseButton size="xl">
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      withCloseButton
+      size="xl"
+      fullScreen={isMobile}
+      closeButtonProps={{ size: isMobile ? 'xl' : 'lg', 'aria-label': 'Đóng' }}
+    >
       {opened && (
         <LightboxBody
           key={`${initialIndex}-${resolvedImages.length}`}

@@ -56,7 +56,7 @@ export function FriendRequestList() {
       </Group>
 
       {isLoading ? (
-        <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
+        <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
           {Array.from({ length: 3 }).map((_, idx) => (
             <Card key={idx} p="md">
               <Stack gap="sm">
@@ -78,7 +78,7 @@ export function FriendRequestList() {
           }
         />
       ) : (
-        <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
+        <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
           {requests.map((req) => (
             <Card key={req.requestId} p="md">
               <Stack gap="sm" align="center" ta="center">

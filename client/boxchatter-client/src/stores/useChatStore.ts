@@ -52,9 +52,11 @@ interface ChatState {
   lastSeenByUserId: Record<string, string>;
   themeColors: Record<string, string>;
   isSignalRConnected: boolean;
+  isMobileThreadOpen: boolean;
   aiStreams: Record<string, AiStreamingState>;
 
   setActiveConversation: (conversationId: string | null) => void;
+  setMobileThreadOpen: (open: boolean) => void;
   openWindow: (conversationId: string) => void;
   closeWindow: (conversationId: string) => void;
   minimizeWindow: (conversationId: string) => void;
@@ -82,11 +84,17 @@ export const useChatStore = create<ChatState>((set) => ({
   lastSeenByUserId: {},
   themeColors: loadStoredThemes(),
   isSignalRConnected: false,
+  isMobileThreadOpen: false,
   aiStreams: {},
 
   setActiveConversation: (conversationId) =>
     set({
       activeConversationId: conversationId,
+    }),
+
+  setMobileThreadOpen: (open) =>
+    set({
+      isMobileThreadOpen: open,
     }),
 
   openWindow: (conversationId) =>
@@ -321,6 +329,7 @@ export const useChatStore = create<ChatState>((set) => ({
       onlineUserIds: new Set<string>(),
       lastSeenByUserId: {},
       isSignalRConnected: false,
+      isMobileThreadOpen: false,
       aiStreams: {},
     }),
 }));
