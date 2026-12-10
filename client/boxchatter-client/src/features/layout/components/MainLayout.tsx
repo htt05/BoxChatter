@@ -1,18 +1,24 @@
 import { AppShell, Box, Drawer } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Outlet, useLocation } from 'react-router-dom';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { ChangePasswordModal } from '@/features/auth/components/ChangePasswordModal';
 import { FloatingChatDock } from '@/features/chat/components/FloatingChatDock';
 import { AppHeader } from '@/features/layout/components/AppHeader';
 import { ContactsAside } from '@/features/layout/components/ContactsAside';
+import { MobileBottomNav } from '@/features/layout/components/MobileBottomNav';
 import { NavbarContent, NavbarSidebar } from '@/features/layout/components/NavbarSidebar';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useSignalR } from '@/hooks/useSignalR';
+import { useChatStore } from '@/stores/useChatStore';
 
 export function MainLayout() {
   useSignalR();
 
   const location = useLocation();
+  const isMobile = useIsMobile();
   const isMessagesRoute = location.pathname.startsWith('/messages');
+  const isMobileThreadOpen = useChatStore((state) => state.isMobileThreadOpen);
 
   const [mobileNavOpened, { toggle: toggleMobileNav, close: closeMobileNav }] =
     useDisclosure(false);
@@ -29,10 +35,10 @@ export function MainLayout() {
       }}
       aside={{
         width: 280,
-        breakpoint: 'md',
+        breakpoint: 'lg',
         collapsed: { mobile: true, desktop: isMessagesRoute },
       }}
-      padding={isMessagesRoute ? 0 : 'md'}
+      padding={isMessagesRoute ? 0 : { base: 'xs', sm: 'md' }}
     >
       <AppHeader
         mobileNavOpened={mobileNavOpened}
@@ -45,7 +51,7 @@ export function MainLayout() {
       <Drawer
         opened={mobileNavOpened}
         onClose={closeMobileNav}
-        title="BOXCHATTER"
+        title={<BrandLogo size={isMobile ? 'sm' : 'md'} />}
         size={270}
         padding="sm"
         hiddenFrom="md"
@@ -57,13 +63,15 @@ export function MainLayout() {
         {isMessagesRoute ? (
           <Outlet />
         ) : (
-          <Box maw={960} mx="auto">
+          <Box maw={960} mx="auto" pb={{ base: 72, sm: 0 }}>
             <Outlet />
           </Box>
         )}
       </AppShell.Main>
 
       {!isMessagesRoute && <ContactsAside />}
+
+      {isMobile && !(isMessagesRoute && isMobileThreadOpen) && <MobileBottomNav />}
 
       <FloatingChatDock />
 

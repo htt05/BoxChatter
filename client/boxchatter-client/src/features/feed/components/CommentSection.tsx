@@ -7,6 +7,7 @@ import { EmojiPickerButton } from '@/components/ui/EmojiPickerButton';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useCreateComment, usePostComments } from '@/features/feed/hooks/useComments';
 import { commentFormSchema, type CommentFormValues } from '@/features/feed/schemas/postSchemas';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { insertTextAtCursor } from '@/utils/cursorText';
 import { CommentItem } from './CommentItem';
@@ -23,6 +24,7 @@ export function CommentSection({
   highlightCommentId = null,
 }: CommentSectionProps) {
   const user = useAuthStore((state) => state.user);
+  const isMobile = useIsMobile();
   const [replyTarget, setReplyTarget] = useState<{ parentId: string; authorName: string } | null>(
     null
   );
@@ -127,7 +129,7 @@ export function CommentSection({
                   Đang trả lời <Text span fw={600}>{replyTarget.authorName}</Text>
                 </Text>
                 <ActionIcon
-                  size="xs"
+                  size={isMobile ? 40 : 'xs'}
                   variant="subtle"
                   color="gray"
                   onClick={() => setReplyTarget(null)}
@@ -144,6 +146,7 @@ export function CommentSection({
                 ref={inputRef}
                 id={`comment-input-${postId}`}
                 name="commentContent"
+                size={isMobile ? 'md' : 'sm'}
                 style={{ flex: 1 }}
                 placeholder={
                   replyTarget
@@ -154,12 +157,12 @@ export function CommentSection({
                 onClick={syncSelection}
                 onKeyUp={syncSelection}
                 onBlur={syncSelection}
-                rightSectionWidth={68}
+                rightSectionWidth={isMobile ? 86 : 68}
                 rightSection={
                   <Group gap={2} wrap="nowrap" pr={4}>
                     <EmojiPickerButton
-                      size="sm"
-                      iconSize={15}
+                      size={isMobile ? 40 : 'sm'}
+                      iconSize={isMobile ? 18 : 15}
                       position="top-end"
                       onSelectEmoji={handleSelectEmoji}
                     />
@@ -167,10 +170,11 @@ export function CommentSection({
                       type="submit"
                       variant="subtle"
                       color="blue"
+                      size={isMobile ? 40 : 'md'}
                       loading={createMutation.isPending}
                       aria-label="Gửi bình luận"
                     >
-                      <Send size={15} />
+                      <Send size={isMobile ? 18 : 15} />
                     </ActionIcon>
                   </Group>
                 }

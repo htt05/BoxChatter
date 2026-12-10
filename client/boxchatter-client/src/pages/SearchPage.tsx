@@ -22,7 +22,7 @@ export function SearchPage() {
 
   return (
     <Stack gap="md">
-      <Card p="lg">
+      <Card p={{ base: 'sm', sm: 'lg' }}>
         <Group justify="space-between">
           <div>
             <Title order={3}>Kết quả tìm kiếm</Title>
@@ -64,11 +64,12 @@ export function SearchPage() {
       ) : (
         <Stack gap="sm">
           {results.map((item) => (
-            <Card key={item.id} p="md">
+            <Card key={item.id} p={{ base: 'sm', sm: 'md' }}>
               <Group justify="space-between" wrap="wrap" gap="sm">
                 <Group
                   gap="sm"
                   wrap="nowrap"
+                  flex={1}
                   style={{ minWidth: 0, cursor: 'pointer' }}
                   onClick={() => navigate(`/profile/${item.id}`)}
                 >

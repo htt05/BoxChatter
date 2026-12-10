@@ -6,6 +6,7 @@ import { mediaApi } from '@/api/mediaApi';
 import { EmojiPickerButton } from '@/components/ui/EmojiPickerButton';
 import classes from '@/features/chat/components/Chat.module.css';
 import { invokeSendTyping } from '@/hooks/useSignalR';
+import { useIsMobile } from '@/hooks/useResponsive';
 import type { SendMessageRequest } from '@/types/chat';
 import type { MediaUploadResponse } from '@/types/media';
 import { insertTextAtCursor } from '@/utils/cursorText';
@@ -38,6 +39,7 @@ export function ChatInput({
   isSending = false,
   onSend,
 }: ChatInputProps) {
+  const isMobile = useIsMobile();
   const [text, setText] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
@@ -238,7 +240,7 @@ export function ChatInput({
             <ActionIcon
               variant="subtle"
               color="gray"
-              size="sm"
+              size={isMobile ? 40 : 'sm'}
               onClick={() => setAttachment(null)}
               aria-label="Gỡ tệp đính kèm"
             >
@@ -263,7 +265,7 @@ export function ChatInput({
           <Tooltip label="Đính kèm ảnh hoặc tệp">
             <ActionIcon
               variant="subtle"
-              size="lg"
+              size={isMobile ? 40 : 'lg'}
               loading={isUploading}
               disabled={disabled}
               onClick={() => fileInputRef.current?.click()}
@@ -275,7 +277,7 @@ export function ChatInput({
         )}
 
         <EmojiPickerButton
-          size="lg"
+          size={isMobile ? 40 : 'lg'}
           iconSize={18}
           disabled={disabled}
           position="top-start"
@@ -313,7 +315,7 @@ export function ChatInput({
 
         <ActionIcon
           variant="filled"
-          size="lg"
+          size={isMobile ? 40 : 'lg'}
           radius="xl"
           style={{ backgroundColor: 'var(--chat-theme, var(--mantine-color-blue-filled))' }}
           disabled={disabled || isAiStreaming || isUploading || (!text.trim() && !attachment)}

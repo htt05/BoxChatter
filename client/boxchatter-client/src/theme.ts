@@ -1,4 +1,14 @@
-import { ActionIcon, Button, Card, createTheme, Menu, Modal, Popover, TextInput } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Card,
+  createTheme,
+  Indicator,
+  Menu,
+  Modal,
+  Popover,
+  TextInput,
+} from '@mantine/core';
 
 export const theme = createTheme({
   fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
@@ -42,6 +52,11 @@ export const theme = createTheme({
       defaultProps: {
         radius: 'md',
         shadow: 'md',
+      },
+    }),
+    Indicator: Indicator.extend({
+      defaultProps: {
+        zIndex: 1,
       },
     }),
   },

@@ -32,6 +32,7 @@
 
 .composerTrigger {
   flex: 1;
+  min-width: 0;
   text-align: left;
   padding: 10px 16px;
   border-radius: var(--mantine-radius-xl);
@@ -39,6 +40,9 @@
   color: var(--mantine-color-dimmed);
   border: 1px solid var(--mantine-color-default-border);
   cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   transition: background-color 140ms ease;
 }
 
@@ -50,6 +54,9 @@
   background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
   border-radius: var(--mantine-radius-md);
   padding: 8px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .highlightedComment {

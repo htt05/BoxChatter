@@ -19,7 +19,7 @@ export function FriendSuggestionList() {
 
   if (isLoading) {
     return (
-      <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
         {Array.from({ length: 6 }).map((_, idx) => (
           <Card key={idx} p="md">
             <Stack gap="sm">
@@ -44,7 +44,7 @@ export function FriendSuggestionList() {
   }
 
   return (
-    <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
+    <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
       {visibleSuggestions.map((item) => (
         <Card key={item.id} p="md">
           <Stack gap="sm" align="center" ta="center">

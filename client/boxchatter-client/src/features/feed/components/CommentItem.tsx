@@ -10,6 +10,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useCommentReplies, useDeleteComment, useUpdateComment } from '@/features/feed/hooks/useComments';
 import { commentFormSchema, type CommentFormValues } from '@/features/feed/schemas/postSchemas';
 import { formatFullDateTime, formatRelativeTime } from '@/features/feed/utils/dateTime';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { CommentItem as CommentItemType } from '@/types/post';
 import classes from './PostCard.module.css';
@@ -34,6 +35,7 @@ export function CommentItem({
   allowAutoExpandReplies = true,
 }: CommentItemProps) {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const currentUserId = useAuthStore((state) => state.user?.id);
   const commentBubbleRef = useRef<HTMLDivElement | null>(null);
 
@@ -122,7 +124,12 @@ export function CommentItem({
               {(isCommentOwner || canDelete) && !isEditing && (
                 <Menu position="bottom-end" withinPortal>
                   <Menu.Target>
-                    <ActionIcon variant="subtle" size="xs" color="gray" aria-label="Tùy chọn bình luận">
+                    <ActionIcon
+                      variant="subtle"
+                      size={isMobile ? 40 : 'xs'}
+                      color="gray"
+                      aria-label="Tùy chọn bình luận"
+                    >
                       <MoreHorizontal size={14} />
                     </ActionIcon>
                   </Menu.Target>

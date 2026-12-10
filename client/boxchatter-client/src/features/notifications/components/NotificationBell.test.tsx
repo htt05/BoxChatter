@@ -230,4 +230,31 @@ describe('NotificationBell', () => {
       expect(screen.queryByText('Bạn đã đọc hết thông báo!')).not.toBeInTheDocument();
     });
   });
+
+  it('opens mobile Drawer instead of Popover on small viewports (< 48em)', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query.includes('max-width: 47.99em'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    vi.mocked(notificationApi.getUnreadCount).mockResolvedValue({ unreadCount: 1 });
+    vi.mocked(notificationApi.getNotifications).mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+      unreadCount: 1,
+    });
+
+    renderNotificationBell();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+    expect(await screen.findByText('Chưa có thông báo nào')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
 });

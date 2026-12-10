@@ -17,6 +17,7 @@ import { Dropzone, IMAGE_MIME_TYPE } from '@mantine/dropzone';
 import { zodResolver } from 'mantine-form-zod-resolver';
 import { Camera, ImagePlus, Trash2 } from 'lucide-react';
 import { useUpdateProfile, useUploadMedia } from '@/features/profile/hooks/useProfile';
+import { useIsMobile } from '@/hooks/useResponsive';
 import {
   editProfileSchema,
   type EditProfileFormValues,
@@ -242,8 +243,16 @@ function EditProfileForm({
 }
 
 export function EditProfileModal({ opened, onClose, profile }: EditProfileModalProps) {
+  const isMobile = useIsMobile();
+
   return (
-    <Modal opened={opened} onClose={onClose} title="Chỉnh sửa trang cá nhân" size="lg">
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title="Chỉnh sửa trang cá nhân"
+      size="lg"
+      fullScreen={isMobile}
+    >
       {opened && <EditProfileForm key={profile.id} profile={profile} onClose={onClose} />}
     </Modal>
   );

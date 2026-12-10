@@ -66,7 +66,7 @@ export function NotificationsPage() {
 
   return (
     <Stack gap="md" maw={720} mx="auto">
-      <Card p="lg">
+      <Card p={{ base: 'sm', sm: 'lg' }}>
         <Stack gap="md">
           <Group justify="space-between" align="center" wrap="wrap" gap="sm">
             <Group gap="xs">

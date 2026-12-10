@@ -10,7 +10,7 @@ export function BlockedUserList() {
 
   if (isLoading) {
     return (
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
         {Array.from({ length: 2 }).map((_, idx) => (
           <Card key={idx} p="md">
             <Group gap="sm">
@@ -37,7 +37,7 @@ export function BlockedUserList() {
   }
 
   return (
-    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+    <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="sm">
       {blockedUsers.map((user) => (
         <Card key={user.id} p="md">
           <Group justify="space-between" wrap="nowrap">

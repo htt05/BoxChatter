@@ -15,7 +15,7 @@ import {
   useComputedColorScheme,
   useMantineColorScheme,
 } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { useIsMobile } from '@/hooks/useResponsive';
 import {
   Home,
   KeyRound,
@@ -29,6 +29,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useLogout } from '@/features/auth/hooks/useAuth';
 import { useConversations } from '@/features/chat/hooks/useChat';
@@ -60,7 +61,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const { toggleColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme('light');
-  const isCompactViewport = useMediaQuery('(max-width: 991px)');
+  const isMobile = useIsMobile();
   const user = useAuthStore((state) => state.user);
   const logoutMutation = useLogout();
   const navigate = useNavigate();
@@ -74,24 +75,27 @@ export function AppHeader({
   return (
     <AppShell.Header px={{ base: 'xs', sm: 'md' }}>
       <Group h="100%" justify="space-between" gap="xs" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap" flex={{ base: 1, md: 'initial' }} style={{ minWidth: 0 }}>
+        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
           <Burger
             opened={mobileNavOpened}
             onClick={onToggleMobileNav}
             hiddenFrom="md"
             size="sm"
+            w={isMobile ? 40 : undefined}
+            miw={isMobile ? 40 : undefined}
+            h={isMobile ? 40 : undefined}
+            mih={isMobile ? 40 : undefined}
+            style={{ flexShrink: 0 }}
             aria-label="Mở menu điều hướng"
           />
-          <UnstyledButton onClick={() => navigate('/')} visibleFrom="xs">
-            <Text fw={800} size="lg" c="blue" style={{ letterSpacing: '-0.4px' }}>
-              BOXCHATTER
-            </Text>
+          <UnstyledButton onClick={() => navigate('/')} style={{ flexShrink: 0 }}>
+            <BrandLogo size={isMobile ? 'sm' : 'md'} />
           </UnstyledButton>
 
-          <HeaderSearchBar />
+          {!isMobile && <HeaderSearchBar mode="inline" />}
         </Group>
 
-        <Group gap={6} visibleFrom="md" wrap="nowrap">
+        <Group gap={4} visibleFrom="sm" wrap="nowrap">
           {NAV_TABS.map(({ path, label, icon: Icon }) => {
             const isActive =
               path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
@@ -119,8 +123,11 @@ export function AppHeader({
           })}
         </Group>
 
-        <Group gap="xs" wrap="nowrap">
-          <Menu position="bottom-end" width={310}>
+        <Group gap={isMobile ? 4 : 'xs'} wrap="nowrap">
+          {isMobile && <HeaderSearchBar mode="icon" />}
+
+          <Box visibleFrom="sm">
+            <Menu position="bottom-end" width={310}>
             <Menu.Target>
               <Tooltip label="Tin nhắn gần đây">
                 <Indicator
@@ -163,7 +170,7 @@ export function AppHeader({
                         onClick={() => {
                           if (location.pathname.startsWith('/messages')) {
                             setActiveConversation(conv.id);
-                          } else if (isCompactViewport) {
+                          } else if (isMobile) {
                             navigate(`/messages?conv=${conv.id}`);
                           } else {
                             openWindow(conv.id);
@@ -206,11 +213,12 @@ export function AppHeader({
               </ScrollArea>
             </Menu.Dropdown>
           </Menu>
+          </Box>
 
           <Tooltip label={computedColorScheme === 'dark' ? 'Chế độ sáng' : 'Chế độ tối'}>
             <ActionIcon
               variant="default"
-              size="lg"
+              size={isMobile ? 40 : 'lg'}
               onClick={toggleColorScheme}
               aria-label="Chuyển giao diện sáng tối"
             >
@@ -223,7 +231,12 @@ export function AppHeader({
           {user && (
             <Menu position="bottom-end" width={220}>
               <Menu.Target>
-                <UnstyledButton aria-label="Menu tài khoản">
+                <UnstyledButton
+                  aria-label="Menu tài khoản"
+                  w={isMobile ? 40 : undefined}
+                  h={isMobile ? 40 : undefined}
+                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                >
                   <UserAvatar src={user.avatarUrl} name={user.fullName} size={36} />
                 </UnstyledButton>
               </Menu.Target>

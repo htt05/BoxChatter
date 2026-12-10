@@ -4,6 +4,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
 import { MarkdownMessage } from '@/features/chat/components/MarkdownMessage';
 import { formatMessageTime } from '@/features/chat/utils/chatHelpers';
+import { useIsMobile } from '@/hooks/useResponsive';
 import type { ConversationParticipant, MessageItem } from '@/types/chat';
 
 interface MessageBubbleProps {
@@ -25,6 +26,8 @@ export function MessageBubble({
   onOpenImage,
   isRecalling = false,
 }: MessageBubbleProps) {
+  const isMobile = useIsMobile();
+
   if (message.messageType === 'System') {
     return (
       <Box py={4} style={{ alignSelf: 'center' }}>
@@ -146,7 +149,7 @@ export function MessageBubble({
                   <ActionIcon
                     variant="subtle"
                     color="gray"
-                    size="sm"
+                    size={isMobile ? 40 : 'sm'}
                     loading={isRecalling}
                     aria-label="Tùy chọn tin nhắn"
                   >
