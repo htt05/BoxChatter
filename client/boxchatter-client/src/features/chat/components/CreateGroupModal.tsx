@@ -9,6 +9,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useCreateGroup } from '@/features/chat/hooks/useChat';
 import { createGroupSchema } from '@/features/chat/schemas/chatSchemas';
 import { useFriends } from '@/features/friends/hooks/useFriends';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 
 interface CreateGroupModalProps {
@@ -18,6 +19,7 @@ interface CreateGroupModalProps {
 }
 
 export function CreateGroupModal({ opened, onClose, onCreated }: CreateGroupModalProps) {
+  const isMobile = useIsMobile();
   const { data: friends = [] } = useFriends();
   const createGroupMutation = useCreateGroup();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -72,7 +74,13 @@ export function CreateGroupModal({ opened, onClose, onCreated }: CreateGroupModa
   });
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Tạo nhóm chat mới" size="md">
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title="Tạo nhóm chat mới"
+      size="md"
+      fullScreen={isMobile}
+    >
       <form onSubmit={handleSubmit}>
         <Stack gap="md">
           <Group gap="md" align="center">

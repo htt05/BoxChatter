@@ -12,18 +12,20 @@ import {
   Stack,
   Text,
   TextInput,
-  ThemeIcon,
   Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { AlertCircle, MessageSquare } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { zodResolver } from 'mantine-form-zod-resolver';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { extractAuthErrorMessage, useLogin } from '@/features/auth/hooks/useAuth';
 import { loginSchema, type LoginFormValues } from '@/features/auth/schemas/authSchemas';
+import { useIsMobile } from '@/hooks/useResponsive';
 
 export function LoginPage() {
   const loginMutation = useLogin();
+  const isMobile = useIsMobile();
 
   const form = useForm<LoginFormValues>({
     mode: 'uncontrolled',
@@ -42,81 +44,88 @@ export function LoginPage() {
   };
 
   return (
-    <Center mih="100vh" bg="var(--mantine-color-body)" p="md">
-      <Container size="md" w="100%">
+    <Center mih="100dvh" bg="var(--mantine-color-body)" px={{ base: 'md', sm: 'xl' }} py="md">
+      <Container size="md" w="100%" px={0}>
         <Grid gutter="xl" align="center">
-          <Grid.Col span={{ base: 12, md: 6 }}>
+          <Grid.Col span={{ base: 12, sm: 6 }} visibleFrom="sm">
             <Stack gap="md">
-              <Group gap="sm">
-                <ThemeIcon size={44} radius="md" variant="filled" color="blue">
-                  <MessageSquare size={24} />
-                </ThemeIcon>
-                <Title order={1}>BoxChatter</Title>
-              </Group>
+              <BrandLogo size="xl" heading="h1" />
               <Text size="lg" c="dimmed">
-                Connect with friends, share moments on your feed, and chat in real time.
+                Kết nối với bạn bè, chia sẻ khoảnh khắc trên bảng tin và trò chuyện thời gian thực.
               </Text>
-              <Box visibleFrom="md">
-                <Text size="sm" c="dimmed">
-                  Fast, secure messaging and social updates built for everyday conversations.
-                </Text>
-              </Box>
+              <Text size="sm" c="dimmed">
+                Nhắn tin nhanh chóng, bảo mật và cập nhật mạng xã hội cho mọi cuộc trò chuyện hằng ngày.
+              </Text>
             </Stack>
           </Grid.Col>
 
-          <Grid.Col span={{ base: 12, md: 6 }}>
-            <Paper withBorder shadow="sm" p="xl" radius="md">
-              <form onSubmit={form.onSubmit(handleSubmit)}>
-                <Stack gap="md">
-                  <div>
-                    <Title order={2}>Sign in</Title>
-                    <Text size="sm" c="dimmed" mt={4}>
-                      Enter your email or username to continue.
+          <Grid.Col span={{ base: 12, sm: 6 }}>
+            <Box w={{ base: '100%', sm: '100%' }} maw={420} mx="auto">
+              <Group justify="center" mb="md" hiddenFrom="sm">
+                <BrandLogo size="lg" />
+              </Group>
+
+              <Paper withBorder shadow="sm" p={{ base: 'md', sm: 'xl' }} radius="md">
+                <form onSubmit={form.onSubmit(handleSubmit)}>
+                  <Stack gap="md">
+                    <div>
+                      <Title order={2}>Đăng nhập</Title>
+                      <Text size="sm" c="dimmed" mt={4}>
+                        Nhập email hoặc tên đăng nhập để tiếp tục.
+                      </Text>
+                    </div>
+
+                    {loginMutation.isError && (
+                      <Alert color="red" variant="light" icon={<AlertCircle size={16} />}>
+                        {extractAuthErrorMessage(
+                          loginMutation.error,
+                          'Email/tên đăng nhập hoặc mật khẩu không chính xác.',
+                        )}
+                      </Alert>
+                    )}
+
+                    <TextInput
+                      id="login-identifier"
+                      name="identifier"
+                      autoComplete="username"
+                      size={isMobile ? 'md' : 'sm'}
+                      label="Email hoặc Tên đăng nhập"
+                      placeholder="ban@example.com hoặc username"
+                      key={form.key('identifier')}
+                      {...form.getInputProps('identifier')}
+                    />
+
+                    <PasswordInput
+                      id="login-password"
+                      name="password"
+                      autoComplete="current-password"
+                      size={isMobile ? 'md' : 'sm'}
+                      label="Mật khẩu"
+                      placeholder="Nhập mật khẩu của bạn"
+                      key={form.key('password')}
+                      {...form.getInputProps('password')}
+                    />
+
+                    <Button
+                      type="submit"
+                      fullWidth
+                      size={isMobile ? 'md' : 'sm'}
+                      loading={loginMutation.isPending}
+                      mt="xs"
+                    >
+                      Đăng nhập
+                    </Button>
+
+                    <Text size="sm" ta="center" c="dimmed">
+                      Chưa có tài khoản?{' '}
+                      <Anchor component={Link} to="/register" fw={500}>
+                        Tạo tài khoản
+                      </Anchor>
                     </Text>
-                  </div>
-
-                  {loginMutation.isError && (
-                    <Alert color="red" variant="light" icon={<AlertCircle size={16} />}>
-                      {extractAuthErrorMessage(
-                        loginMutation.error,
-                        'Invalid email/username or password.',
-                      )}
-                    </Alert>
-                  )}
-
-                  <TextInput
-                    id="login-identifier"
-                    name="identifier"
-                    autoComplete="username"
-                    label="Email or Username"
-                    placeholder="you@example.com or username"
-                    key={form.key('identifier')}
-                    {...form.getInputProps('identifier')}
-                  />
-
-                  <PasswordInput
-                    id="login-password"
-                    name="password"
-                    autoComplete="current-password"
-                    label="Password"
-                    placeholder="Enter your password"
-                    key={form.key('password')}
-                    {...form.getInputProps('password')}
-                  />
-
-                  <Button type="submit" fullWidth loading={loginMutation.isPending} mt="xs">
-                    Sign in
-                  </Button>
-
-                  <Text size="sm" ta="center" c="dimmed">
-                    Don&apos;t have an account?{' '}
-                    <Anchor component={Link} to="/register" fw={500}>
-                      Create an account
-                    </Anchor>
-                  </Text>
-                </Stack>
-              </form>
-            </Paper>
+                  </Stack>
+                </form>
+              </Paper>
+            </Box>
           </Grid.Col>
         </Grid>
       </Container>

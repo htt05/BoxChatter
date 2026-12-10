@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react';
 import {
   Accordion,
-  ActionIcon,
   Box,
   Button,
+  Drawer,
   Group,
   Image,
   SimpleGrid,
   Stack,
   Text,
 } from '@mantine/core';
-import { Check, FileText, Palette, User, Users, X } from 'lucide-react';
+import { Check, FileText, Palette, User, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
@@ -25,6 +25,7 @@ interface ChatInfoPanelProps {
   conversation: ConversationItem;
   currentUserId: string;
   isOverlay?: boolean;
+  overlayOpened?: boolean;
   onCloseOverlay?: () => void;
   onLeftGroup?: () => void;
 }
@@ -33,6 +34,7 @@ export function ChatInfoPanel({
   conversation,
   currentUserId,
   isOverlay = false,
+  overlayOpened = false,
   onCloseOverlay,
   onLeftGroup,
 }: ChatInfoPanelProps) {
@@ -81,166 +83,173 @@ export function ChatInfoPanel({
       : null;
   const status = formatConversationStatus(conversation, isOnline, lastSeen);
 
+  const panelBody = (
+    <>
+      <Stack align="center" gap={6} mb="md">
+        <UserAvatar
+          src={conversation.displayAvatar}
+          name={conversation.displayName}
+          size={68}
+          showStatus={conversation.type === 'Direct' && !conversation.isBlocked}
+          isOnline={status.isOnline}
+        />
+        <Text fw={700} size="md" ta="center">
+          {conversation.displayName}
+        </Text>
+        <Text size="xs" c={status.isOnline ? 'green' : 'dimmed'}>
+          {status.text}
+        </Text>
+
+        {counterpart && (
+          <Button
+            size="xs"
+            variant="light"
+            mt={4}
+            leftSection={<User size={14} />}
+            onClick={() => {
+              onCloseOverlay?.();
+              navigate(`/profile/${counterpart.userId}`);
+            }}
+          >
+            Xem trang cá nhân
+          </Button>
+        )}
+      </Stack>
+
+      <Accordion multiple defaultValue={['customize', 'media', 'members']} variant="separated">
+        <Accordion.Item value="customize">
+          <Accordion.Control icon={<Palette size={15} />}>
+            <Text size="sm" fw={600}>
+              Đổi màu đoạn chat
+            </Text>
+          </Accordion.Control>
+          <Accordion.Panel>
+            <Group gap="sm">
+              {CHAT_THEME_COLORS.map((swatch) => {
+                const selected = activeTheme === swatch.hex;
+                return (
+                  <button
+                    key={swatch.hex}
+                    type="button"
+                    title={swatch.name}
+                    aria-label={`Chọn màu ${swatch.name}`}
+                    className={`${classes.themeSwatch} ${
+                      selected ? classes.themeSwatchSelected : ''
+                    }`}
+                    style={{ backgroundColor: swatch.hex }}
+                    onClick={() => {
+                      setThemeColor(conversation.id, swatch.hex);
+                      updateThemeMutation.mutate({
+                        conversationId: conversation.id,
+                        themeColor: swatch.hex,
+                      });
+                    }}
+                  >
+                    {selected && <Check size={14} />}
+                  </button>
+                );
+              })}
+            </Group>
+          </Accordion.Panel>
+        </Accordion.Item>
+
+        <Accordion.Item value="media">
+          <Accordion.Control icon={<FileText size={15} />}>
+            <Text size="sm" fw={600}>
+              Ảnh &amp; Tệp đã gửi
+            </Text>
+          </Accordion.Control>
+          <Accordion.Panel>
+            {sharedImages.length === 0 && sharedFiles.length === 0 ? (
+              <Text size="xs" c="dimmed">
+                Chưa có ảnh hoặc tệp nào trong cuộc trò chuyện
+              </Text>
+            ) : (
+              <Stack gap="sm">
+                {sharedImages.length > 0 && (
+                  <SimpleGrid cols={3} spacing={6}>
+                    {sharedImages.slice(0, 9).map((img, idx) => (
+                      <Box
+                        key={`${img.url}-${idx}`}
+                        style={{ cursor: 'pointer', aspectRatio: '1 / 1', overflow: 'hidden' }}
+                        onClick={() => setLightboxIndex(idx)}
+                      >
+                        <Image
+                          src={img.url}
+                          alt={img.title ? `Ảnh đính kèm từ ${img.title}` : 'Ảnh đã gửi'}
+                          radius="sm"
+                          h="100%"
+                          w="100%"
+                          fit="cover"
+                        />
+                      </Box>
+                    ))}
+                  </SimpleGrid>
+                )}
+
+                {sharedFiles.length > 0 && (
+                  <Stack gap={6}>
+                    {sharedFiles.slice(0, 6).map((fileMsg) => (
+                      <a
+                        key={fileMsg.id}
+                        href={fileMsg.mediaUrl!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={fileMsg.content || undefined}
+                        className={classes.msgFileCard}
+                        style={{ minWidth: 0, maxWidth: '100%' }}
+                      >
+                        <FileText size={15} />
+                        <Text size="xs" fw={500} truncate flex={1}>
+                          {fileMsg.content || 'Tệp đính kèm'}
+                        </Text>
+                      </a>
+                    ))}
+                  </Stack>
+                )}
+              </Stack>
+            )}
+          </Accordion.Panel>
+        </Accordion.Item>
+
+        {conversation.type === 'Group' && (
+          <Accordion.Item value="members">
+            <Accordion.Control icon={<Users size={15} />}>
+              <Text size="sm" fw={600}>
+                Thành viên nhóm ({conversation.participants.length})
+              </Text>
+            </Accordion.Control>
+            <Accordion.Panel>
+              <GroupManagementContent
+                conversation={conversation}
+                currentUserId={currentUserId}
+                onLeftGroup={onLeftGroup}
+              />
+            </Accordion.Panel>
+          </Accordion.Item>
+        )}
+      </Accordion>
+    </>
+  );
+
   return (
     <>
-      <Box
-        p="md"
-        className={`${classes.paneInfo} ${isOverlay ? classes.paneInfoOverlay : ''}`}
-      >
-        {isOverlay && onCloseOverlay && (
-          <Group justify="flex-end" mb="xs">
-            <ActionIcon variant="subtle" color="gray" onClick={onCloseOverlay} aria-label="Đóng">
-              <X size={16} />
-            </ActionIcon>
-          </Group>
-        )}
-
-        <Stack align="center" gap={6} mb="md">
-          <UserAvatar
-            src={conversation.displayAvatar}
-            name={conversation.displayName}
-            size={68}
-            showStatus={conversation.type === 'Direct' && !conversation.isBlocked}
-            isOnline={status.isOnline}
-          />
-          <Text fw={700} size="md" ta="center">
-            {conversation.displayName}
-          </Text>
-          <Text size="xs" c={status.isOnline ? 'green' : 'dimmed'}>
-            {status.text}
-          </Text>
-
-          {counterpart && (
-            <Button
-              size="xs"
-              variant="light"
-              mt={4}
-              leftSection={<User size={14} />}
-              onClick={() => navigate(`/profile/${counterpart.userId}`)}
-            >
-              Xem trang cá nhân
-            </Button>
-          )}
-        </Stack>
-
-        <Accordion
-          multiple
-          defaultValue={['customize', 'media', 'members']}
-          variant="separated"
+      {isOverlay ? (
+        <Drawer
+          opened={overlayOpened}
+          onClose={() => onCloseOverlay?.()}
+          position="right"
+          size={320}
+          title="Thông tin đoạn chat"
+          padding="md"
         >
-          <Accordion.Item value="customize">
-            <Accordion.Control icon={<Palette size={15} />}>
-              <Text size="sm" fw={600}>
-                Đổi màu đoạn chat
-              </Text>
-            </Accordion.Control>
-            <Accordion.Panel>
-              <Group gap="sm">
-                {CHAT_THEME_COLORS.map((swatch) => {
-                  const selected = activeTheme === swatch.hex;
-                  return (
-                    <button
-                      key={swatch.hex}
-                      type="button"
-                      title={swatch.name}
-                      aria-label={`Chọn màu ${swatch.name}`}
-                      className={`${classes.themeSwatch} ${
-                        selected ? classes.themeSwatchSelected : ''
-                      }`}
-                      style={{ backgroundColor: swatch.hex }}
-                      onClick={() => {
-                        setThemeColor(conversation.id, swatch.hex);
-                        updateThemeMutation.mutate({
-                          conversationId: conversation.id,
-                          themeColor: swatch.hex,
-                        });
-                      }}
-                    >
-                      {selected && <Check size={14} />}
-                    </button>
-                  );
-                })}
-              </Group>
-            </Accordion.Panel>
-          </Accordion.Item>
-
-          <Accordion.Item value="media">
-            <Accordion.Control icon={<FileText size={15} />}>
-              <Text size="sm" fw={600}>
-                Ảnh & Tệp đã gửi
-              </Text>
-            </Accordion.Control>
-            <Accordion.Panel>
-              {sharedImages.length === 0 && sharedFiles.length === 0 ? (
-                <Text size="xs" c="dimmed">
-                  Chưa có ảnh hoặc tệp nào trong cuộc trò chuyện
-                </Text>
-              ) : (
-                <Stack gap="sm">
-                  {sharedImages.length > 0 && (
-                    <SimpleGrid cols={3} spacing={6}>
-                      {sharedImages.slice(0, 9).map((img, idx) => (
-                        <Box
-                          key={`${img.url}-${idx}`}
-                          style={{ cursor: 'pointer', aspectRatio: '1 / 1', overflow: 'hidden' }}
-                          onClick={() => setLightboxIndex(idx)}
-                        >
-                          <Image
-                            src={img.url}
-                            alt={img.title ? `Ảnh đính kèm từ ${img.title}` : 'Ảnh đã gửi'}
-                            radius="sm"
-                            h="100%"
-                            w="100%"
-                            fit="cover"
-                          />
-                        </Box>
-                      ))}
-                    </SimpleGrid>
-                  )}
-
-                  {sharedFiles.length > 0 && (
-                    <Stack gap={6}>
-                      {sharedFiles.slice(0, 6).map((fileMsg) => (
-                        <a
-                          key={fileMsg.id}
-                          href={fileMsg.mediaUrl!}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download={fileMsg.content || undefined}
-                          className={classes.msgFileCard}
-                          style={{ minWidth: 0, maxWidth: '100%' }}
-                        >
-                          <FileText size={15} />
-                          <Text size="xs" fw={500} truncate flex={1}>
-                            {fileMsg.content || 'Tệp đính kèm'}
-                          </Text>
-                        </a>
-                      ))}
-                    </Stack>
-                  )}
-                </Stack>
-              )}
-            </Accordion.Panel>
-          </Accordion.Item>
-
-          {conversation.type === 'Group' && (
-            <Accordion.Item value="members">
-              <Accordion.Control icon={<Users size={15} />}>
-                <Text size="sm" fw={600}>
-                  Thành viên nhóm ({conversation.participants.length})
-                </Text>
-              </Accordion.Control>
-              <Accordion.Panel>
-                <GroupManagementContent
-                  conversation={conversation}
-                  currentUserId={currentUserId}
-                  onLeftGroup={onLeftGroup}
-                />
-              </Accordion.Panel>
-            </Accordion.Item>
-          )}
-        </Accordion>
-      </Box>
+          {panelBody}
+        </Drawer>
+      ) : (
+        <Box p="md" className={classes.paneInfo}>
+          {panelBody}
+        </Box>
+      )}
 
       <ImageLightboxModal
         opened={lightboxIndex !== null}

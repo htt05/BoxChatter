@@ -11,7 +11,7 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { Search, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -23,7 +23,7 @@ import { useChatStore } from '@/stores/useChatStore';
 export function ContactsAside() {
   const [filter, setFilter] = useState('');
   const navigate = useNavigate();
-  const isCompactViewport = useMediaQuery('(max-width: 991px)');
+  const isCompactViewport = useIsMobile();
   const { data: friends = [], isLoading } = useFriends();
   const { data: aiBot } = useAiBotProfile();
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);

@@ -1,6 +1,7 @@
 import {
   Alert,
   Anchor,
+  Box,
   Button,
   Center,
   Container,
@@ -11,18 +12,20 @@ import {
   Stack,
   Text,
   TextInput,
-  ThemeIcon,
   Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { AlertCircle, MessageSquare } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { zodResolver } from 'mantine-form-zod-resolver';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { extractAuthErrorMessage, useRegister } from '@/features/auth/hooks/useAuth';
 import { registerSchema, type RegisterFormValues } from '@/features/auth/schemas/authSchemas';
+import { useIsMobile } from '@/hooks/useResponsive';
 
 export function RegisterPage() {
   const registerMutation = useRegister();
+  const isMobile = useIsMobile();
 
   const form = useForm<RegisterFormValues>({
     mode: 'uncontrolled',
@@ -46,107 +49,119 @@ export function RegisterPage() {
   };
 
   return (
-    <Center mih="100vh" bg="var(--mantine-color-body)" p="md">
-      <Container size="md" w="100%">
+    <Center mih="100dvh" bg="var(--mantine-color-body)" px={{ base: 'md', sm: 'xl' }} py="md">
+      <Container size="md" w="100%" px={0}>
         <Grid gutter="xl" align="center">
-          <Grid.Col span={{ base: 12, md: 5 }}>
+          <Grid.Col span={{ base: 12, sm: 5 }} visibleFrom="sm">
             <Stack gap="md">
-              <Group gap="sm">
-                <ThemeIcon size={44} radius="md" variant="filled" color="blue">
-                  <MessageSquare size={24} />
-                </ThemeIcon>
-                <Title order={1}>BoxChatter</Title>
-              </Group>
+              <BrandLogo size="xl" heading="h1" />
               <Text size="lg" c="dimmed">
-                Create your account and join the conversation in seconds.
+                Tạo tài khoản và tham gia trò chuyện chỉ trong vài giây.
               </Text>
             </Stack>
           </Grid.Col>
 
-          <Grid.Col span={{ base: 12, md: 7 }}>
-            <Paper withBorder shadow="sm" p="xl" radius="md">
-              <form onSubmit={form.onSubmit(handleSubmit)}>
-                <Stack gap="md">
-                  <div>
-                    <Title order={2}>Create account</Title>
-                    <Text size="sm" c="dimmed" mt={4}>
-                      Fill in your details to get started.
+          <Grid.Col span={{ base: 12, sm: 7 }}>
+            <Box w="100%" maw={420} mx="auto">
+              <Group justify="center" mb="md" hiddenFrom="sm">
+                <BrandLogo size="lg" />
+              </Group>
+
+              <Paper withBorder shadow="sm" p={{ base: 'md', sm: 'xl' }} radius="md">
+                <form onSubmit={form.onSubmit(handleSubmit)}>
+                  <Stack gap="md">
+                    <div>
+                      <Title order={2}>Tạo tài khoản</Title>
+                      <Text size="sm" c="dimmed" mt={4}>
+                        Điền thông tin của bạn để bắt đầu.
+                      </Text>
+                    </div>
+
+                    {registerMutation.isError && (
+                      <Alert color="red" variant="light" icon={<AlertCircle size={16} />}>
+                        {extractAuthErrorMessage(
+                          registerMutation.error,
+                          'Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.',
+                        )}
+                      </Alert>
+                    )}
+
+                    <TextInput
+                      id="register-fullname"
+                      name="fullName"
+                      autoComplete="name"
+                      size={isMobile ? 'md' : 'sm'}
+                      label="Họ và tên"
+                      placeholder="Nguyễn Văn A"
+                      key={form.key('fullName')}
+                      {...form.getInputProps('fullName')}
+                    />
+
+                    <TextInput
+                      id="register-username"
+                      name="username"
+                      autoComplete="username"
+                      size={isMobile ? 'md' : 'sm'}
+                      label="Tên đăng nhập"
+                      placeholder="nguyenvana"
+                      description="3–30 ký tự: chỉ gồm chữ cái, số và dấu gạch dưới (_)"
+                      key={form.key('username')}
+                      {...form.getInputProps('username')}
+                    />
+
+                    <TextInput
+                      id="register-email"
+                      name="email"
+                      autoComplete="email"
+                      size={isMobile ? 'md' : 'sm'}
+                      label="Email"
+                      placeholder="ban@example.com"
+                      key={form.key('email')}
+                      {...form.getInputProps('email')}
+                    />
+
+                    <PasswordInput
+                      id="register-password"
+                      name="password"
+                      autoComplete="new-password"
+                      size={isMobile ? 'md' : 'sm'}
+                      label="Mật khẩu"
+                      placeholder="Tối thiểu 8 ký tự, chữ hoa, thường và số"
+                      key={form.key('password')}
+                      {...form.getInputProps('password')}
+                    />
+
+                    <PasswordInput
+                      id="register-confirm-password"
+                      name="confirmPassword"
+                      autoComplete="new-password"
+                      size={isMobile ? 'md' : 'sm'}
+                      label="Xác nhận mật khẩu"
+                      placeholder="Nhập lại mật khẩu"
+                      key={form.key('confirmPassword')}
+                      {...form.getInputProps('confirmPassword')}
+                    />
+
+                    <Button
+                      type="submit"
+                      fullWidth
+                      size={isMobile ? 'md' : 'sm'}
+                      loading={registerMutation.isPending}
+                      mt="xs"
+                    >
+                      Đăng ký
+                    </Button>
+
+                    <Text size="sm" ta="center" c="dimmed">
+                      Đã có tài khoản?{' '}
+                      <Anchor component={Link} to="/login" fw={500}>
+                        Đăng nhập
+                      </Anchor>
                     </Text>
-                  </div>
-
-                  {registerMutation.isError && (
-                    <Alert color="red" variant="light" icon={<AlertCircle size={16} />}>
-                      {extractAuthErrorMessage(
-                        registerMutation.error,
-                        'Registration failed. Please check your information.',
-                      )}
-                    </Alert>
-                  )}
-
-                  <TextInput
-                    id="register-fullname"
-                    name="fullName"
-                    autoComplete="name"
-                    label="Full Name"
-                    placeholder="John Doe"
-                    key={form.key('fullName')}
-                    {...form.getInputProps('fullName')}
-                  />
-
-                  <TextInput
-                    id="register-username"
-                    name="username"
-                    autoComplete="username"
-                    label="Username"
-                    placeholder="john_doe"
-                    description="3-30 characters: letters, numbers, and underscores only"
-                    key={form.key('username')}
-                    {...form.getInputProps('username')}
-                  />
-
-                  <TextInput
-                    id="register-email"
-                    name="email"
-                    autoComplete="email"
-                    label="Email"
-                    placeholder="you@example.com"
-                    key={form.key('email')}
-                    {...form.getInputProps('email')}
-                  />
-
-                  <PasswordInput
-                    id="register-password"
-                    name="password"
-                    autoComplete="new-password"
-                    label="Password"
-                    placeholder="Minimum 8 chars, upper, lower, digit"
-                    key={form.key('password')}
-                    {...form.getInputProps('password')}
-                  />
-
-                  <PasswordInput
-                    id="register-confirm-password"
-                    name="confirmPassword"
-                    autoComplete="new-password"
-                    label="Confirm Password"
-                    placeholder="Re-enter your password"
-                    key={form.key('confirmPassword')}
-                    {...form.getInputProps('confirmPassword')}
-                  />
-
-                  <Button type="submit" fullWidth loading={registerMutation.isPending} mt="xs">
-                    Create account
-                  </Button>
-
-                  <Text size="sm" ta="center" c="dimmed">
-                    Already have an account?{' '}
-                    <Anchor component={Link} to="/login" fw={500}>
-                      Sign in
-                    </Anchor>
-                  </Text>
-                </Stack>
-              </form>
-            </Paper>
+                  </Stack>
+                </form>
+              </Paper>
+            </Box>
           </Grid.Col>
         </Grid>
       </Container>

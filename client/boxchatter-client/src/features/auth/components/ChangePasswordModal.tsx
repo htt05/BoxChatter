@@ -7,6 +7,7 @@ import {
   changePasswordSchema,
   type ChangePasswordFormValues,
 } from '@/features/auth/schemas/authSchemas';
+import { useIsMobile } from '@/hooks/useResponsive';
 
 interface ChangePasswordModalProps {
   opened: boolean;
@@ -14,6 +15,8 @@ interface ChangePasswordModalProps {
 }
 
 export function ChangePasswordModal({ opened, onClose }: ChangePasswordModalProps) {
+  const isMobile = useIsMobile();
+
   const form = useForm<ChangePasswordFormValues>({
     mode: 'uncontrolled',
     initialValues: {
@@ -40,45 +43,57 @@ export function ChangePasswordModal({ opened, onClose }: ChangePasswordModalProp
   };
 
   return (
-    <Modal opened={opened} onClose={handleClose} title="Change Password" centered>
+    <Modal opened={opened} onClose={handleClose} title="Đổi mật khẩu" centered>
       <form onSubmit={form.onSubmit(handleSubmit)}>
         <Stack gap="md">
           {changePasswordMutation.isError && (
             <Alert color="red" variant="light" icon={<AlertCircle size={16} />}>
               {extractAuthErrorMessage(
                 changePasswordMutation.error,
-                'Unable to change password. Please verify your current password.',
+                'Không thể đổi mật khẩu. Vui lòng kiểm tra lại mật khẩu hiện tại.',
               )}
             </Alert>
           )}
 
           <PasswordInput
-            label="Current Password"
-            placeholder="Enter current password"
+            size={isMobile ? 'md' : 'sm'}
+            label="Mật khẩu hiện tại"
+            placeholder="Nhập mật khẩu hiện tại"
             key={form.key('currentPassword')}
             {...form.getInputProps('currentPassword')}
           />
 
           <PasswordInput
-            label="New Password"
-            placeholder="Minimum 8 chars, upper, lower, digit"
+            size={isMobile ? 'md' : 'sm'}
+            label="Mật khẩu mới"
+            placeholder="Tối thiểu 8 ký tự, chữ hoa, thường và số"
             key={form.key('newPassword')}
             {...form.getInputProps('newPassword')}
           />
 
           <PasswordInput
-            label="Confirm New Password"
-            placeholder="Re-enter new password"
+            size={isMobile ? 'md' : 'sm'}
+            label="Xác nhận mật khẩu mới"
+            placeholder="Nhập lại mật khẩu mới"
             key={form.key('confirmNewPassword')}
             {...form.getInputProps('confirmNewPassword')}
           />
 
           <Group justify="flex-end" mt="xs">
-            <Button variant="default" onClick={handleClose} disabled={changePasswordMutation.isPending}>
-              Cancel
+            <Button
+              variant="default"
+              mih={{ base: 40, sm: 36 }}
+              onClick={handleClose}
+              disabled={changePasswordMutation.isPending}
+            >
+              Hủy
             </Button>
-            <Button type="submit" loading={changePasswordMutation.isPending}>
-              Update Password
+            <Button
+              type="submit"
+              mih={{ base: 40, sm: 36 }}
+              loading={changePasswordMutation.isPending}
+            >
+              Cập nhật mật khẩu
             </Button>
           </Group>
         </Stack>

@@ -3,6 +3,7 @@ import {
   ActionIcon,
   Center,
   Loader,
+  type MantineSize,
   Popover,
   type PopoverProps,
   Tooltip,
@@ -17,7 +18,7 @@ const LazyEmojiPicker = lazy(() => import('emoji-picker-react'));
 interface EmojiPickerButtonProps {
   onSelectEmoji: (emoji: string) => void;
   disabled?: boolean;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: MantineSize | number;
   iconSize?: number;
   position?: PopoverProps['position'];
   tooltipLabel?: string;

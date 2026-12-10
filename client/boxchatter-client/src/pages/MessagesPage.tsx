@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Box, Button, Stack } from '@mantine/core';
-import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { useEffect, useState } from 'react';
+import { Box, Button, Group, Stack } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import { MessageCircle, SquarePen, Users } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -11,6 +11,7 @@ import { ConversationList } from '@/features/chat/components/ConversationList';
 import { CreateGroupModal } from '@/features/chat/components/CreateGroupModal';
 import { NewMessageModal } from '@/features/chat/components/NewMessageModal';
 import { useConversations } from '@/features/chat/hooks/useChat';
+import { useIsTabletOrBelow } from '@/hooks/useResponsive';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
 
@@ -19,8 +20,9 @@ export function MessagesPage() {
   const currentUserId = useAuthStore((state) => state.user?.id ?? '');
   const activeConversationId = useChatStore((state) => state.activeConversationId);
   const setActiveConversation = useChatStore((state) => state.setActiveConversation);
+  const setGlobalMobileThreadOpen = useChatStore((state) => state.setMobileThreadOpen);
 
-  const isCompactInfoViewport = useMediaQuery('(max-width: 1180px)');
+  const isCompactInfoViewport = useIsTabletOrBelow();
   const [infoPanelOpen, setInfoPanelOpen] = useState(true);
   const [mobileOverlayInfoOpen, setMobileOverlayInfoOpen] = useState(false);
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
@@ -39,7 +41,16 @@ export function MessagesPage() {
       : null);
 
   const activeConversation = conversations.find((c) => c.id === resolvedActiveId) ?? null;
-  const isMobileThreadVisible = Boolean(queryConvId && resolvedActiveId) || mobileThreadOpen;
+  const isMobileThreadVisible = Boolean(
+    (queryConvId && resolvedActiveId) || (mobileThreadOpen && resolvedActiveId),
+  );
+
+  useEffect(() => {
+    setGlobalMobileThreadOpen(isMobileThreadVisible);
+    return () => {
+      setGlobalMobileThreadOpen(false);
+    };
+  }, [isMobileThreadVisible, setGlobalMobileThreadOpen]);
 
   const handleSelectConversation = (conversationId: string) => {
     setActiveConversation(conversationId);
@@ -53,7 +64,9 @@ export function MessagesPage() {
     if (queryConvId) {
       setSearchParams({}, { replace: true });
     }
+    setActiveConversation(null);
     setMobileThreadOpen(false);
+    setMobileOverlayInfoOpen(false);
   };
 
   const handleToggleInfo = () => {
@@ -72,7 +85,11 @@ export function MessagesPage() {
 
   return (
     <>
-      <Box className={classes.messengerShell}>
+      <Box
+        className={`${classes.messengerShell} ${
+          !isMobileThreadVisible ? classes.messengerShellWithBottomNav : ''
+        }`}
+      >
         <Box
           className={`${classes.paneConversationsWrapper} ${
             isMobileThreadVisible ? classes.paneConversationsHiddenMobile : ''
@@ -103,7 +120,11 @@ export function MessagesPage() {
               onMobileBack={handleMobileBack}
             />
           ) : (
-            <Box flex={1} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Box
+              flex={1}
+              px="md"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
               <Stack align="center" gap="sm">
                 <EmptyState
                   icon={<MessageCircle size={28} />}
@@ -118,24 +139,25 @@ export function MessagesPage() {
                       : 'Chọn một cuộc trò chuyện ở danh sách bên trái hoặc bắt đầu đoạn chat mới.'
                   }
                 />
-                <Box style={{ display: 'flex', gap: 8 }}>
+                <Group gap="xs" wrap="wrap" justify="center">
                   <Button leftSection={<SquarePen size={15} />} onClick={openNewMsg}>
                     Tin nhắn mới
                   </Button>
                   <Button variant="light" leftSection={<Users size={15} />} onClick={openCreateGroup}>
                     Tạo nhóm chat
                   </Button>
-                </Box>
+                </Group>
               </Stack>
             </Box>
           )}
         </Box>
 
-        {showInfoPanel && activeConversation && (
+        {activeConversation && (isCompactInfoViewport || infoPanelOpen) && (
           <ChatInfoPanel
             conversation={activeConversation}
             currentUserId={currentUserId}
-            isOverlay={Boolean(isCompactInfoViewport)}
+            isOverlay={isCompactInfoViewport}
+            overlayOpened={mobileOverlayInfoOpen}
             onCloseOverlay={() => setMobileOverlayInfoOpen(false)}
             onLeftGroup={() => {
               setActiveConversation(null);

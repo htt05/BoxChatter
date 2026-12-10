@@ -9,6 +9,7 @@ import { PostFeedList } from '@/features/feed/components/PostFeedList';
 import { useUserPosts } from '@/features/feed/hooks/usePosts';
 import { EditProfileModal } from '@/features/profile/components/EditProfileModal';
 import { ImageLightboxModal } from '@/features/profile/components/ImageLightboxModal';
+import classes from '@/features/profile/components/Profile.module.css';
 import { ProfileFriendsGrid } from '@/features/profile/components/ProfileFriendsGrid';
 import { ProfileHeader } from '@/features/profile/components/ProfileHeader';
 import { useUserProfile } from '@/features/profile/hooks/useProfile';
@@ -33,7 +34,7 @@ export function ProfilePage() {
     return (
       <Stack gap="md">
         <Card p={0}>
-          <Skeleton height={260} />
+          <Skeleton h={{ base: 160, sm: 210, md: 260 }} />
           <Stack p="lg" gap="sm">
             <Skeleton height={24} width={220} />
             <Skeleton height={14} width={160} />
@@ -69,7 +70,7 @@ export function ProfilePage() {
       {profile.relationshipStatus !== 'BlockedByMe' && (
         <Tabs value={activeTab} onChange={setActiveTab} variant="outline" keepMounted={false}>
           <Card p="xs" mb="sm">
-            <Tabs.List>
+            <Tabs.List className={classes.tabsListScrollable}>
               <Tabs.Tab value="posts" leftSection={<FileText size={16} />}>
                 Bài viết
               </Tabs.Tab>

@@ -19,6 +19,7 @@ export function PostDetailPage() {
         <Button
           variant="subtle"
           size="xs"
+          mih={{ base: 40, sm: 30 }}
           leftSection={<ArrowLeft size={15} />}
           onClick={() => navigate(-1)}
         >

@@ -6,16 +6,17 @@ import {
   Button,
   Card,
   FileButton,
-  Group,
+  Flex,
   Stack,
   Text,
   Title,
 } from '@mantine/core';
 import { Ban, Camera } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import classes from '@/features/profile/components/Profile.module.css';
 import { ProfileRelationshipActions } from '@/features/profile/components/ProfileRelationshipActions';
 import { useUpdateProfile, useUploadMedia } from '@/features/profile/hooks/useProfile';
-import classes from '@/features/profile/components/Profile.module.css';
+import { useIsCompact, useIsMobile } from '@/hooks/useResponsive';
 import type { UserProfile } from '@/types/user';
 
 interface ProfileHeaderProps {
@@ -30,6 +31,8 @@ export function ProfileHeader({
   onPreviewImage,
 }: ProfileHeaderProps) {
   const [quickUploading, setQuickUploading] = useState<'avatar' | 'cover' | null>(null);
+  const isMobile = useIsMobile();
+  const isCompact = useIsCompact();
 
   const uploadMedia = useUploadMedia();
   const updateProfile = useUpdateProfile(profile.id);
@@ -55,6 +58,7 @@ export function ProfileHeader({
   };
 
   const isSelf = profile.relationshipStatus === 'Self';
+  const avatarSize = isMobile ? 88 : isCompact ? 116 : 140;
 
   return (
     <Card p={0} style={{ overflow: 'visible' }}>
@@ -77,6 +81,7 @@ export function ProfileHeader({
               <Button
                 {...props}
                 size="xs"
+                mih={{ base: 40, sm: 30 }}
                 variant="default"
                 leftSection={<Camera size={14} />}
                 loading={quickUploading === 'cover'}
@@ -89,14 +94,24 @@ export function ProfileHeader({
         )}
       </Box>
 
-      <Stack gap="md" p="lg" pt={0}>
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-          <Group align="flex-end" gap="md" wrap="wrap">
+      <Stack gap="md" p={{ base: 'md', sm: 'lg' }} pt={0}>
+        <Flex
+          direction={{ base: 'column', sm: 'row' }}
+          justify="space-between"
+          align={{ base: 'center', sm: 'flex-end' }}
+          gap="md"
+        >
+          <Flex
+            direction={{ base: 'column', sm: 'row' }}
+            align={{ base: 'center', sm: 'flex-end' }}
+            gap={{ base: 'xs', sm: 'md' }}
+            style={{ minWidth: 0, maxWidth: '100%' }}
+          >
             <Box className={classes.avatarOverlap}>
               <UserAvatar
                 src={profile.avatarUrl}
                 name={profile.fullName}
-                size={120}
+                size={avatarSize}
                 onClick={
                   profile.avatarUrl
                     ? () => onPreviewImage(profile.avatarUrl!, profile.fullName)
@@ -125,9 +140,17 @@ export function ProfileHeader({
               )}
             </Box>
 
-            <Stack gap={2} pb={4}>
-              <Title order={2}>{profile.fullName}</Title>
-              <Text size="sm" c="dimmed">
+            <Stack
+              gap={2}
+              pb={{ base: 0, sm: 4 }}
+              align={isMobile ? 'center' : 'flex-start'}
+              ta={isMobile ? 'center' : 'left'}
+              style={{ minWidth: 0, maxWidth: '100%' }}
+            >
+              <Title order={2} style={{ overflowWrap: 'anywhere' }}>
+                {profile.fullName}
+              </Title>
+              <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
                 @{profile.username}
                 {profile.relationshipStatus !== 'BlockedByMe' && (
                   <>
@@ -143,10 +166,10 @@ export function ProfileHeader({
                 )}
               </Text>
             </Stack>
-          </Group>
+          </Flex>
 
           <ProfileRelationshipActions profile={profile} onOpenEditModal={onOpenEditModal} />
-        </Group>
+        </Flex>
 
         {profile.relationshipStatus === 'BlockedByMe' ? (
           <Alert color="orange" variant="light" icon={<Ban size={16} />}>
@@ -154,7 +177,11 @@ export function ProfileHeader({
           </Alert>
         ) : (
           profile.bio && (
-            <Text size="sm" style={{ whiteSpace: 'pre-line' }}>
+            <Text
+              size="sm"
+              ta={isMobile ? 'center' : 'left'}
+              style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
+            >
               {profile.bio}
             </Text>
           )

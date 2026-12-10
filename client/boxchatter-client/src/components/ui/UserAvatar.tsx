@@ -56,6 +56,7 @@ export function UserAvatar({
       position="bottom-end"
       color={isOnline ? 'green' : 'gray'}
       withBorder
+      zIndex={1}
     >
       {avatar}
     </Indicator>

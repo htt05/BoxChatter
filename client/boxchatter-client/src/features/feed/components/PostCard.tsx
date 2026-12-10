@@ -31,6 +31,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useDeletePost, useTogglePostLike } from '@/features/feed/hooks/usePosts';
 import { formatFullDateTime, formatRelativeTime } from '@/features/feed/utils/dateTime';
 import { ImageLightboxModal } from '@/features/profile/components/ImageLightboxModal';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { PostItem, PostPrivacy } from '@/types/post';
 import { CommentSection } from './CommentSection';
@@ -77,6 +78,7 @@ export function PostCard({
   onDeleted,
 }: PostCardProps) {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const currentUserId = useAuthStore((state) => state.user?.id);
 
   const [expandedText, setExpandedText] = useState(false);
@@ -108,20 +110,21 @@ export function PostCard({
 
   return (
     <>
-      <Card p="md">
+      <Card p={{ base: 'sm', sm: 'md' }}>
         <Stack gap="sm">
           <Group justify="space-between" align="flex-start" wrap="nowrap">
-            <Group gap="sm" wrap="nowrap">
+            <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
               <UserAvatar
                 src={post.author.avatarUrl}
                 name={post.author.fullName}
                 size={40}
                 onClick={() => navigate(`/profile/${post.author.id}`)}
               />
-              <Stack gap={2}>
+              <Stack gap={2} style={{ minWidth: 0 }}>
                 <Text
                   fw={600}
                   size="sm"
+                  truncate
                   className={classes.authorLink}
                   onClick={() => navigate(`/profile/${post.author.id}`)}
                 >
@@ -145,7 +148,12 @@ export function PostCard({
             {isOwner && (
               <Menu position="bottom-end" withinPortal>
                 <Menu.Target>
-                  <ActionIcon variant="subtle" color="gray" aria-label="Tùy chọn bài viết">
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size={isMobile ? 40 : 'lg'}
+                    aria-label="Tùy chọn bài viết"
+                  >
                     <MoreHorizontal size={18} />
                   </ActionIcon>
                 </Menu.Target>
@@ -165,7 +173,7 @@ export function PostCard({
 
           {contentText && (
             <Stack gap={4}>
-              <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+              <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                 {displayedContent}
               </Text>
               {contentText.length > CONTENT_COLLAPSE_LIMIT && (
@@ -224,6 +232,7 @@ export function PostCard({
               variant={post.isLiked ? 'light' : 'subtle'}
               color={post.isLiked ? 'red' : 'gray'}
               size="xs"
+              mih={{ base: 40, md: 32 }}
               leftSection={
                 <Heart
                   size={16}
@@ -243,6 +252,7 @@ export function PostCard({
               variant="subtle"
               color="gray"
               size="xs"
+              mih={{ base: 40, md: 32 }}
               leftSection={<MessageCircle size={16} />}
               onClick={toggleComments}
             >
