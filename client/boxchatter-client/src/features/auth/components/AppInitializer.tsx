@@ -3,7 +3,7 @@ import { Center, Loader, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import axios from 'axios';
 import { authApi } from '@/api/authApi';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { hasSessionHint, useAuthStore } from '@/stores/useAuthStore';
 import type { AuthResponse } from '@/types/auth';
 
 interface AppInitializerProps {
@@ -15,10 +15,16 @@ let initRefreshPromise: Promise<AuthResponse> | null = null;
 export function AppInitializer({ children }: AppInitializerProps) {
   const isInitialized = useAuthStore((state) => state.isInitialized);
   const setAuth = useAuthStore((state) => state.setAuth);
+  const clearAuth = useAuthStore((state) => state.clearAuth);
   const setInitialized = useAuthStore((state) => state.setInitialized);
 
   useEffect(() => {
     if (isInitialized) {
+      return;
+    }
+
+    if (!hasSessionHint()) {
+      setInitialized(true);
       return;
     }
 
@@ -38,12 +44,17 @@ export function AppInitializer({ children }: AppInitializerProps) {
         }
       } catch (error) {
         if (isMounted) {
-          if (axios.isAxiosError(error) && error.response?.status === 429) {
-            notifications.show({
-              title: 'Quá nhiều yêu cầu',
-              message: 'Bạn thao tác tải lại trang quá nhanh. Vui lòng thử lại sau ít phút.',
-              color: 'orange',
-            });
+          if (axios.isAxiosError(error)) {
+            const status = error.response?.status;
+            if (status === 429) {
+              notifications.show({
+                title: 'Quá nhiều yêu cầu',
+                message: 'Bạn thao tác tải lại trang quá nhanh. Vui lòng thử lại sau ít phút.',
+                color: 'orange',
+              });
+            } else if (status === 401 || status === 403) {
+              clearAuth();
+            }
           }
           setInitialized(true);
         }
@@ -55,7 +66,7 @@ export function AppInitializer({ children }: AppInitializerProps) {
     return () => {
       isMounted = false;
     };
-  }, [isInitialized, setAuth, setInitialized]);
+  }, [isInitialized, setAuth, clearAuth, setInitialized]);
 
   if (!isInitialized) {
     return (
