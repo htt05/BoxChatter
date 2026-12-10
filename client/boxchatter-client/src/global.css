@@ -17,4 +17,13 @@
     min-width: 40px;
     min-height: 40px;
   }
+
+  /* Prevent iOS Safari / Chrome (WebKit) from auto-zooming on input focus */
+  input,
+  textarea,
+  select,
+  .mantine-Input-input {
+    --input-fz: 16px;
+    font-size: 16px;
+  }
 }
