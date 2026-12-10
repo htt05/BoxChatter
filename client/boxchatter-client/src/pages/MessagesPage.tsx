@@ -1,0 +1,162 @@
+import { useState } from 'react';
+import { Box, Button, Stack } from '@mantine/core';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { MessageCircle, SquarePen, Users } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { EmptyState } from '@/components/ui/EmptyState';
+import classes from '@/features/chat/components/Chat.module.css';
+import { ChatInfoPanel } from '@/features/chat/components/ChatInfoPanel';
+import { ChatWindow } from '@/features/chat/components/ChatWindow';
+import { ConversationList } from '@/features/chat/components/ConversationList';
+import { CreateGroupModal } from '@/features/chat/components/CreateGroupModal';
+import { NewMessageModal } from '@/features/chat/components/NewMessageModal';
+import { useConversations } from '@/features/chat/hooks/useChat';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { useChatStore } from '@/stores/useChatStore';
+
+export function MessagesPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const currentUserId = useAuthStore((state) => state.user?.id ?? '');
+  const activeConversationId = useChatStore((state) => state.activeConversationId);
+  const setActiveConversation = useChatStore((state) => state.setActiveConversation);
+
+  const isCompactInfoViewport = useMediaQuery('(max-width: 1180px)');
+  const [infoPanelOpen, setInfoPanelOpen] = useState(true);
+  const [mobileOverlayInfoOpen, setMobileOverlayInfoOpen] = useState(false);
+  const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
+
+  const [newMsgOpened, { open: openNewMsg, close: closeNewMsg }] = useDisclosure(false);
+  const [createGroupOpened, { open: openCreateGroup, close: closeCreateGroup }] =
+    useDisclosure(false);
+
+  const { data: conversations = [], isLoading } = useConversations();
+
+  const queryConvId = searchParams.get('conv');
+  const resolvedActiveId =
+    (queryConvId && conversations.some((c) => c.id === queryConvId) ? queryConvId : null) ??
+    (activeConversationId && conversations.some((c) => c.id === activeConversationId)
+      ? activeConversationId
+      : null);
+
+  const activeConversation = conversations.find((c) => c.id === resolvedActiveId) ?? null;
+  const isMobileThreadVisible = Boolean(queryConvId && resolvedActiveId) || mobileThreadOpen;
+
+  const handleSelectConversation = (conversationId: string) => {
+    setActiveConversation(conversationId);
+    if (queryConvId) {
+      setSearchParams({}, { replace: true });
+    }
+    setMobileThreadOpen(true);
+  };
+
+  const handleMobileBack = () => {
+    if (queryConvId) {
+      setSearchParams({}, { replace: true });
+    }
+    setMobileThreadOpen(false);
+  };
+
+  const handleToggleInfo = () => {
+    if (isCompactInfoViewport) {
+      setMobileOverlayInfoOpen((prev) => !prev);
+    } else {
+      setInfoPanelOpen((prev) => !prev);
+    }
+  };
+
+  const showInfoPanel = activeConversation
+    ? isCompactInfoViewport
+      ? mobileOverlayInfoOpen
+      : infoPanelOpen
+    : false;
+
+  return (
+    <>
+      <Box className={classes.messengerShell}>
+        <Box
+          className={`${classes.paneConversationsWrapper} ${
+            isMobileThreadVisible ? classes.paneConversationsHiddenMobile : ''
+          }`}
+        >
+          <ConversationList
+            conversations={conversations}
+            activeConversationId={resolvedActiveId}
+            currentUserId={currentUserId}
+            isLoading={isLoading}
+            onSelectConversation={handleSelectConversation}
+            onOpenNewMessage={openNewMsg}
+            onOpenCreateGroup={openCreateGroup}
+          />
+        </Box>
+
+        <Box
+          className={`${classes.paneChat} ${
+            !isMobileThreadVisible ? classes.paneChatHiddenMobile : ''
+          }`}
+        >
+          {resolvedActiveId ? (
+            <ChatWindow
+              conversationId={resolvedActiveId}
+              variant="page"
+              infoPanelOpen={showInfoPanel}
+              onToggleInfoPanel={handleToggleInfo}
+              onMobileBack={handleMobileBack}
+            />
+          ) : (
+            <Box flex={1} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Stack align="center" gap="sm">
+                <EmptyState
+                  icon={<MessageCircle size={28} />}
+                  title={
+                    conversations.length === 0
+                      ? 'Chưa có cuộc trò chuyện'
+                      : 'Chọn một cuộc trò chuyện'
+                  }
+                  description={
+                    conversations.length === 0
+                      ? 'Bắt đầu nhắn tin với bạn bè hoặc tạo nhóm chat mới.'
+                      : 'Chọn một cuộc trò chuyện ở danh sách bên trái hoặc bắt đầu đoạn chat mới.'
+                  }
+                />
+                <Box style={{ display: 'flex', gap: 8 }}>
+                  <Button leftSection={<SquarePen size={15} />} onClick={openNewMsg}>
+                    Tin nhắn mới
+                  </Button>
+                  <Button variant="light" leftSection={<Users size={15} />} onClick={openCreateGroup}>
+                    Tạo nhóm chat
+                  </Button>
+                </Box>
+              </Stack>
+            </Box>
+          )}
+        </Box>
+
+        {showInfoPanel && activeConversation && (
+          <ChatInfoPanel
+            conversation={activeConversation}
+            currentUserId={currentUserId}
+            isOverlay={Boolean(isCompactInfoViewport)}
+            onCloseOverlay={() => setMobileOverlayInfoOpen(false)}
+            onLeftGroup={() => {
+              setActiveConversation(null);
+              setMobileThreadOpen(false);
+              setMobileOverlayInfoOpen(false);
+            }}
+          />
+        )}
+      </Box>
+
+      <NewMessageModal
+        opened={newMsgOpened}
+        onClose={closeNewMsg}
+        onSelectConversation={handleSelectConversation}
+      />
+
+      <CreateGroupModal
+        opened={createGroupOpened}
+        onClose={closeCreateGroup}
+        onCreated={handleSelectConversation}
+      />
+    </>
+  );
+}

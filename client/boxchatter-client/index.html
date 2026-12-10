@@ -10,6 +10,18 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <script>
+      (function () {
+        try {
+          var scheme = window.localStorage.getItem('mantine-color-scheme-value');
+          if (scheme === 'dark' || scheme === 'light') {
+            document.documentElement.setAttribute('data-mantine-color-scheme', scheme);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

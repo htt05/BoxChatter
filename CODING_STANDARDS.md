@@ -165,3 +165,18 @@ namespace BoxChatter.API.Controllers
 *   **Repository Pattern:** Use the Repository pattern for data access.
 *   **Generic Repository:** Implement `IGenericRepository<T>` / `GenericRepository<T>` for common CRUD operations, plus specialized repositories where needed.
 *   **Database Queries:** Avoid overly complex LINQ/SQL logic inside application services; encapsulate complex queries cleanly (or use Stored Procedures in SQL Server when queries become complex).
+
+## 10. Configuration Management (Centralized in `appsettings`)
+
+*   **Single Source of Truth:** Centralize all application configurations (connection strings, service/provider switches such as `Enabled`, URLs, limits, timeouts, CORS, JWT, and third-party integration settings) in `appsettings.json` / `appsettings.*.json` (and keep `appsettings.Example.json` / `appsettings.*.Example.json` synchronized).
+*   **Strongly-Typed Settings:** Bind every configuration section to a dedicated class under `Models/Settings/` using `IOptions<T>` / `builder.Configuration.GetSection(...)`.
+*   **No Scattered Config or Preprocessor Flags:** Never scatter hardcoded configuration values, magic toggles, or `#if` preprocessor directives across business logic or DI setup to enable/disable services or switch providers.
+*   **Environment Switching Without Code Changes:** Switching between Development fallbacks and Production providers (e.g. `LocalFileStorageService` vs. `CloudinaryStorageService`) must be controlled solely via `appsettings` (or environment variable / `dotnet user-secrets` overrides) without modifying C# source code.
+
+## 11. Database Schema & Migrations (EF Core + Idempotent SQL Scripts)
+
+*   **Dual Delivery (Migration + SQL Script):** Every change to the database layer (new tables, altered columns, constraints, indexes, or data migrations) **must** generate **both**:
+    1. An **EF Core Migration** under `BoxChatter.Infrastructure/Migrations/`.
+    2. A corresponding **idempotent SQL script** under `script_databases/` (sequentially numbered, e.g., `05_phase3_posts_comments_tables.sql`) so environments where `dotnet ef` cannot run can still be updated manually via SSMS / `sqlcmd`.
+*   **Idempotency & Parity:** All scripts in `script_databases/` must use defensive existence checks (`IF OBJECT_ID(...) IS NULL`, `IF COL_LENGTH(...) IS NULL`, `IF NOT EXISTS (...)`) and match the EF Core migration 100% (column types, nullability, default constraints, foreign keys, `ON DELETE` actions, and indexes).
+*   **Local Verification:** Always verify the target environment (e.g., `ASPNETCORE_ENVIRONMENT=Development`) before running `dotnet ef database update`, and confirm the resulting tables/indexes exist in the target database.

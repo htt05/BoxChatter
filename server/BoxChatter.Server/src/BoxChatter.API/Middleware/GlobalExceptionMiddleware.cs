@@ -10,7 +10,7 @@ namespace BoxChatter.API.Middleware
     /// </summary>
     public class GlobalExceptionMiddleware
     {
-        private static readonly JsonSerializerOptions JsonOptions = new()
+        private static readonly JsonSerializerOptions _jsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
         };
@@ -45,6 +45,18 @@ namespace BoxChatter.API.Middleware
             try
             {
                 await _next(context);
+            }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                _logger.LogDebug(
+                    "Request was aborted by the client on {Method} {Path}.",
+                    context.Request.Method,
+                    context.Request.Path);
+
+                if (!context.Response.HasStarted)
+                {
+                    context.Response.StatusCode = 499;
+                }
             }
             catch (Exception exception)
             {
@@ -99,7 +111,7 @@ namespace BoxChatter.API.Middleware
             context.Response.StatusCode = statusCode;
             context.Response.ContentType = "application/problem+json";
 
-            var payload = JsonSerializer.Serialize(problemDetails, JsonOptions);
+            var payload = JsonSerializer.Serialize(problemDetails, _jsonOptions);
             await context.Response.WriteAsync(payload);
         }
     }

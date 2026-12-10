@@ -36,6 +36,7 @@ boxchatter.md
 requirements/
 templates/
 solutions/
+testing_results/
 
 # Logs
 logs/
@@ -44,3 +45,4 @@ logs/
 # OS files
 .DS_Store
 Thumbs.db
+uploads

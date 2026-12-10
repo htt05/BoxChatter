@@ -1,0 +1,87 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { notifications } from '@mantine/notifications';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { authApi } from '@/api/authApi';
+import { stopSignalR } from '@/hooks/useSignalR';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { useChatStore } from '@/stores/useChatStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
+import type { ChangePasswordRequest, LoginRequest, RegisterRequest } from '@/types/auth';
+import { extractApiErrorMessage } from '@/utils/errorMessage';
+
+export const extractAuthErrorMessage = extractApiErrorMessage;
+
+export function useLogin() {
+  const setAuth = useAuthStore((state) => state.setAuth);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  return useMutation({
+    mutationFn: (payload: LoginRequest) => authApi.login(payload),
+    onSuccess: (data) => {
+      setAuth(data.accessToken, data.user);
+      const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+      navigate(from || '/', { replace: true });
+    },
+  });
+}
+
+export function useRegister() {
+  const setAuth = useAuthStore((state) => state.setAuth);
+  const navigate = useNavigate();
+
+  return useMutation({
+    mutationFn: (payload: RegisterRequest) => authApi.register(payload),
+    onSuccess: (data) => {
+      setAuth(data.accessToken, data.user);
+      notifications.show({
+        title: 'Welcome to BoxChatter',
+        message: 'Your account has been created.',
+        color: 'green',
+      });
+      navigate('/', { replace: true });
+    },
+  });
+}
+
+export function useLogout() {
+  const clearAuth = useAuthStore((state) => state.clearAuth);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  return useMutation({
+    mutationFn: async () => {
+      try {
+        await authApi.logout();
+      } finally {
+        await stopSignalR();
+      }
+    },
+    onSettled: () => {
+      useChatStore.getState().resetChatState();
+      useNotificationStore.getState().clearKnownUnreadIds();
+      queryClient.clear();
+      clearAuth();
+      navigate('/login', { replace: true });
+    },
+  });
+}
+
+export function useChangePassword(onSuccessCallback?: () => void) {
+  const clearAuth = useAuthStore((state) => state.clearAuth);
+  const navigate = useNavigate();
+
+  return useMutation({
+    mutationFn: (payload: ChangePasswordRequest) => authApi.changePassword(payload),
+    onSuccess: () => {
+      notifications.show({
+        title: 'Password updated',
+        message: 'Your password was changed. Please sign in again.',
+        color: 'green',
+      });
+      onSuccessCallback?.();
+      clearAuth();
+      navigate('/login', { replace: true });
+    },
+  });
+}

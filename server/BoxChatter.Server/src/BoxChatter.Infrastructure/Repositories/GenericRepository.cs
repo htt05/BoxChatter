@@ -15,6 +15,11 @@ namespace BoxChatter.Infrastructure.Repositories
         private readonly DbSet<T> _dbSet;
 
         /// <summary>
+        /// Gets the underlying EF Core <see cref="DbSet{TEntity}"/> for derived repositories.
+        /// </summary>
+        protected DbSet<T> DbSet => _dbSet;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="GenericRepository{T}"/> class.
         /// </summary>
         /// <param name="dbContext">The database context instance.</param>

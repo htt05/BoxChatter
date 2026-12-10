@@ -1,6 +1,10 @@
+using BoxChatter.API.BackgroundServices;
 using BoxChatter.API.Extensions;
+using BoxChatter.API.Hubs;
 using BoxChatter.API.Middleware;
+using BoxChatter.API.Services;
 using BoxChatter.Application.Extensions;
+using BoxChatter.Application.Interfaces;
 using BoxChatter.Infrastructure.Extensions;
 using Serilog;
 
@@ -21,14 +25,36 @@ namespace BoxChatter.API
 
             builder.ConfigureSerilog();
 
+            var webRootPath = builder.Environment.WebRootPath
+                ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+            var localUploadsRoot = Path.Combine(webRootPath, "uploads");
+            Directory.CreateDirectory(localUploadsRoot);
+
             builder.Services.AddApplicationServices();
-            builder.Services.AddInfrastructureServices(builder.Configuration);
+            builder.Services.AddInfrastructureServices(builder.Configuration, localUploadsRoot);
+            builder.Services.AddForwardedHeadersConfiguration(builder.Configuration);
             builder.Services.AddCorsPolicy(builder.Configuration);
-            builder.Services.AddControllers();
+            builder.Services.AddJwtAuthentication(builder.Configuration);
+            builder.Services.AddRateLimitingPolicies();
+            builder.Services.AddHostedService<RefreshTokenCleanupService>();
+            builder.Services.AddHostedService<RssSyncBackgroundService>();
+            builder.Services.AddSignalR()
+                .AddJsonProtocol(options =>
+                {
+                    options.PayloadSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+                });
+            builder.Services.AddScoped<IChatNotifier, SignalRChatNotifier>();
+            builder.Services.AddScoped<INotificationNotifier, SignalRNotificationNotifier>();
+            builder.Services.AddControllers()
+                .AddJsonOptions(options =>
+                {
+                    options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+                });
             builder.Services.AddSwaggerDocumentation();
 
             var app = builder.Build();
 
+            app.UseConfiguredForwardedHeaders(builder.Configuration);
             app.UseMiddleware<GlobalExceptionMiddleware>();
             app.UseSerilogRequestLogging();
             app.UseSwaggerDocumentation();
@@ -39,8 +65,12 @@ namespace BoxChatter.API
             }
 
             app.UseCors(CorsExtensions.DefaultCorsPolicyName);
+            app.UseStaticFiles();
+            app.UseRateLimiter();
+            app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers();
+            app.MapHub<ChatterHub>("/hubs/chatter");
 
             app.Run();
         }

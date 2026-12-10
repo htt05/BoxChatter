@@ -16,22 +16,33 @@ import {
   useComputedColorScheme,
   useMantineColorScheme,
 } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import {
   Activity,
   AlertCircle,
   Clock,
   Database,
+  KeyRound,
+  LogOut,
   Moon,
   RefreshCw,
   Server,
   Sun,
+  UserCheck,
 } from 'lucide-react';
+import { ChangePasswordModal } from '@/features/auth/components/ChangePasswordModal';
+import { useLogout } from '@/features/auth/hooks/useAuth';
 import { useHealthCheck } from '@/hooks/useHealthCheck';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 export function SystemCheckPage() {
   const { data, isLoading, isFetching, isError, error, refetch } = useHealthCheck();
   const { toggleColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme('light');
+  const user = useAuthStore((state) => state.user);
+  const logoutMutation = useLogout();
+  const [changePasswordOpened, { open: openChangePassword, close: closeChangePassword }] =
+    useDisclosure(false);
 
   const isHealthy = !isError && data?.status === 'Healthy';
   const isDbConnected = !isError && data?.database === 'Connected';
@@ -52,7 +63,7 @@ export function SystemCheckPage() {
                 <div>
                   <Title order={3}>BOXCHATTER System Check</Title>
                   <Text size="sm" c="dimmed">
-                    Phase 0 — Infrastructure &amp; Connectivity Verification
+                    Phase 1 — Authenticated Session &amp; Infrastructure Check
                   </Text>
                 </div>
               </Group>
@@ -67,6 +78,41 @@ export function SystemCheckPage() {
                 {computedColorScheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
               </ActionIcon>
             </Group>
+
+            {user && (
+              <Group justify="space-between" wrap="wrap" gap="sm">
+                <Group gap="xs">
+                  <UserCheck size={16} />
+                  <Text size="sm" fw={500}>
+                    {user.fullName}
+                  </Text>
+                  <Text size="sm" c="dimmed">
+                    (@{user.username})
+                  </Text>
+                </Group>
+
+                <Group gap="xs">
+                  <Button
+                    variant="light"
+                    size="xs"
+                    leftSection={<KeyRound size={14} />}
+                    onClick={openChangePassword}
+                  >
+                    Change Password
+                  </Button>
+                  <Button
+                    variant="light"
+                    color="red"
+                    size="xs"
+                    leftSection={<LogOut size={14} />}
+                    loading={logoutMutation.isPending}
+                    onClick={() => logoutMutation.mutate()}
+                  >
+                    Logout
+                  </Button>
+                </Group>
+              </Group>
+            )}
 
             <Divider />
 
@@ -153,6 +199,8 @@ export function SystemCheckPage() {
           </Stack>
         </Card>
       </Container>
+
+      <ChangePasswordModal opened={changePasswordOpened} onClose={closeChangePassword} />
     </Center>
   );
 }

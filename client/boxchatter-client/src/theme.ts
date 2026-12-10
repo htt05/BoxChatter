@@ -1,4 +1,4 @@
-import { Button, Card, createTheme, TextInput } from '@mantine/core';
+import { ActionIcon, Button, Card, createTheme, Menu, Modal, Popover, TextInput } from '@mantine/core';
 
 export const theme = createTheme({
   fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
@@ -19,6 +19,29 @@ export const theme = createTheme({
     TextInput: TextInput.extend({
       defaultProps: {
         radius: 'md',
+      },
+    }),
+    ActionIcon: ActionIcon.extend({
+      defaultProps: {
+        radius: 'md',
+      },
+    }),
+    Modal: Modal.extend({
+      defaultProps: {
+        radius: 'md',
+        centered: true,
+      },
+    }),
+    Menu: Menu.extend({
+      defaultProps: {
+        radius: 'md',
+        shadow: 'md',
+      },
+    }),
+    Popover: Popover.extend({
+      defaultProps: {
+        radius: 'md',
+        shadow: 'md',
       },
     }),
   },

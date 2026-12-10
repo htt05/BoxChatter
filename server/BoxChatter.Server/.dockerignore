@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/logs/
+**/TestResults/
+**/coverage/
+**/wwwroot/uploads/
+**/appsettings.json
+**/appsettings.*.json
+!**/appsettings.Example.json
+.vs/
+.vscode/

@@ -1,0 +1,54 @@
+.headerNavBtn {
+  height: 44px;
+  min-width: 72px;
+  border-radius: var(--mantine-radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mantine-color-dimmed);
+  position: relative;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.headerNavBtn:hover {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+  color: var(--mantine-color-text);
+}
+
+.headerNavBtnActive {
+  color: var(--mantine-color-blue-filled);
+  background-color: light-dark(rgba(34, 139, 230, 0.08), rgba(34, 139, 230, 0.15));
+}
+
+.searchResultRow {
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-md);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.searchResultRow:hover {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+
+.contactRow {
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-md);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.contactRow:hover {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+
+.profileCardLink {
+  padding: 10px;
+  border-radius: var(--mantine-radius-md);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.profileCardLink:hover {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
