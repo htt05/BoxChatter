@@ -39,6 +39,7 @@ namespace BoxChatter.API.Controllers
         /// <c>200 OK</c> when the database is reachable; otherwise, <c>503 Service Unavailable</c>.
         /// </returns>
         [HttpGet]
+        [HttpHead]
         [ProducesResponseType(typeof(HealthResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(HealthResponse), StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> GetHealth(CancellationToken cancellationToken)
