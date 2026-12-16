@@ -8,12 +8,19 @@ import { AppHeader } from '@/features/layout/components/AppHeader';
 import { ContactsAside } from '@/features/layout/components/ContactsAside';
 import { MobileBottomNav } from '@/features/layout/components/MobileBottomNav';
 import { NavbarContent, NavbarSidebar } from '@/features/layout/components/NavbarSidebar';
+import { BrowserNotificationBanner } from '@/features/notifications/components/BrowserNotificationBanner';
+import { useDocumentTitleUnreadBadge } from '@/features/notifications/hooks/useDocumentTitleUnreadBadge';
+import { useInitialUnreadNotice } from '@/features/notifications/hooks/useInitialUnreadNotice';
+import { useMessageNotifier } from '@/features/notifications/hooks/useMessageNotifier';
 import { useIsMobile } from '@/hooks/useResponsive';
 import { useSignalR } from '@/hooks/useSignalR';
 import { useChatStore } from '@/stores/useChatStore';
 
 export function MainLayout() {
   useSignalR();
+  useMessageNotifier();
+  useDocumentTitleUnreadBadge();
+  useInitialUnreadNotice();
 
   const location = useLocation();
   const isMobile = useIsMobile();
@@ -64,6 +71,7 @@ export function MainLayout() {
           <Outlet />
         ) : (
           <Box maw={960} mx="auto" pb={{ base: 72, sm: 0 }}>
+            <BrowserNotificationBanner />
             <Outlet />
           </Box>
         )}
