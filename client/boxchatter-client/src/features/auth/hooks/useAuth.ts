@@ -20,7 +20,7 @@ export function useLogin() {
   return useMutation({
     mutationFn: (payload: LoginRequest) => authApi.login(payload),
     onSuccess: (data) => {
-      setAuth(data.accessToken, data.user);
+      setAuth(data.accessToken, data.user, data.refreshToken);
       const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
       const targetUrl = from?.pathname ? `${from.pathname}${from.search ?? ''}` : '/';
       navigate(targetUrl, { replace: true });
@@ -35,7 +35,7 @@ export function useRegister() {
   return useMutation({
     mutationFn: (payload: RegisterRequest) => authApi.register(payload),
     onSuccess: (data) => {
-      setAuth(data.accessToken, data.user);
+      setAuth(data.accessToken, data.user, data.refreshToken);
       notifications.show({
         title: 'Chào mừng đến với BoxChatter',
         message: 'Tài khoản của bạn đã được tạo thành công.',

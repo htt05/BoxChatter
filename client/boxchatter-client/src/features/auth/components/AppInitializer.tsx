@@ -40,7 +40,7 @@ export function AppInitializer({ children }: AppInitializerProps) {
 
         const data = await initRefreshPromise;
         if (isMounted) {
-          setAuth(data.accessToken, data.user);
+          setAuth(data.accessToken, data.user, data.refreshToken);
         }
       } catch (error) {
         if (isMounted) {

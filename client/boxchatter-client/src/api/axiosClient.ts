@@ -1,5 +1,5 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { getStoredRefreshToken, useAuthStore } from '@/stores/useAuthStore';
 import type { AuthResponse } from '@/types/auth';
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
@@ -84,8 +84,10 @@ axiosClient.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      const { data } = await axiosClient.post<AuthResponse>('/api/auth/refresh-token');
-      useAuthStore.getState().setAuth(data.accessToken, data.user);
+      const { data } = await axiosClient.post<AuthResponse>('/api/auth/refresh-token', {
+        refreshToken: getStoredRefreshToken(),
+      });
+      useAuthStore.getState().setAuth(data.accessToken, data.user, data.refreshToken);
       processQueue(null, data.accessToken);
 
       if (originalRequest.headers) {

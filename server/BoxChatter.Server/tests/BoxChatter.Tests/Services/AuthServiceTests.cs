@@ -103,6 +103,7 @@ namespace BoxChatter.Tests.Services
 
             // Assert
             response.AccessToken.Should().Be("access-jwt-token");
+            response.RefreshToken.Should().Be("raw-refresh-token");
             response.ExpiresAt.Should().Be(expiresAt);
             response.User.Username.Should().Be("test_user");
             response.User.Email.Should().Be("testuser@example.com");
@@ -326,6 +327,7 @@ namespace BoxChatter.Tests.Services
 
             // Assert
             response.AccessToken.Should().Be("new-access-token");
+            response.RefreshToken.Should().Be("new-raw");
             newRawRefreshToken.Should().Be("new-raw");
             existingToken.RevokedAt.Should().NotBeNull();
             existingToken.ReplacedByTokenHash.Should().Be("new-hash");
@@ -375,6 +377,7 @@ namespace BoxChatter.Tests.Services
 
             // Assert
             response.AccessToken.Should().Be("new-access-token");
+            response.RefreshToken.Should().BeNull();
             newRawRefreshToken.Should().BeNull();
             existingToken.RevokedAt.Should().BeNull();
             _refreshTokenRepositoryMock.Verify(r => r.Update(It.IsAny<RefreshToken>()), Times.Never);

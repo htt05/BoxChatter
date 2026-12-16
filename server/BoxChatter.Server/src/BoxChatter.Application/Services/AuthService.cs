@@ -184,6 +184,7 @@ namespace BoxChatter.Application.Services
             var response = new AuthResponse
             {
                 AccessToken = accessToken,
+                RefreshToken = newRawRefreshToken,
                 ExpiresAt = expiresAt,
                 User = existingToken.User.Adapt<UserSummaryResponse>()
             };
@@ -320,6 +321,7 @@ namespace BoxChatter.Application.Services
             var response = new AuthResponse
             {
                 AccessToken = accessToken,
+                RefreshToken = rawRefreshToken,
                 ExpiresAt = expiresAt,
                 User = user.Adapt<UserSummaryResponse>()
             };
