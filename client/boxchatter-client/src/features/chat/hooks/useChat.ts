@@ -24,6 +24,30 @@ export const chatQueryKeys = {
   aiBot: ['aiBot'] as const,
 };
 
+const inFlightDirectChats = new Map<string, Promise<ConversationItem>>();
+let inFlightAiBotChat: Promise<ConversationItem> | null = null;
+
+function findCachedDirectConversation(
+  conversations: ConversationItem[] | undefined,
+  targetUserId: string,
+): ConversationItem | undefined {
+  return conversations?.find(
+    (conv) =>
+      conv.type === 'Direct' &&
+      conv.participants.some((participant) => participant.userId === targetUserId),
+  );
+}
+
+function findCachedAiBotConversation(
+  conversations: ConversationItem[] | undefined,
+): ConversationItem | undefined {
+  return conversations?.find(
+    (conv) =>
+      conv.type === 'Direct' &&
+      (Boolean(conv.isBot) || conv.participants.some((participant) => Boolean(participant.isBot))),
+  );
+}
+
 export function useAiBotProfile() {
   const userId = useAuthStore((state) => state.user?.id);
 
@@ -39,7 +63,22 @@ export function useOpenAiBotChat() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => chatApi.getOrCreateAiBotConversation(),
+    mutationFn: () => {
+      const cached = findCachedAiBotConversation(
+        queryClient.getQueryData<ConversationItem[]>(chatQueryKeys.conversations),
+      );
+      if (cached) {
+        return Promise.resolve(cached);
+      }
+
+      if (!inFlightAiBotChat) {
+        inFlightAiBotChat = chatApi.getOrCreateAiBotConversation().finally(() => {
+          inFlightAiBotChat = null;
+        });
+      }
+
+      return inFlightAiBotChat;
+    },
     onSuccess: (conversation) => {
       upsertConversationInCache(queryClient, conversation);
       void invokeJoinConversation(conversation.id);
@@ -100,7 +139,26 @@ export function useOpenDirectChat() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (targetUserId: string) => chatApi.getOrCreateDirect(targetUserId),
+    mutationFn: (targetUserId: string) => {
+      const cached = findCachedDirectConversation(
+        queryClient.getQueryData<ConversationItem[]>(chatQueryKeys.conversations),
+        targetUserId,
+      );
+      if (cached) {
+        return Promise.resolve(cached);
+      }
+
+      const existingRequest = inFlightDirectChats.get(targetUserId);
+      if (existingRequest) {
+        return existingRequest;
+      }
+
+      const request = chatApi.getOrCreateDirect(targetUserId).finally(() => {
+        inFlightDirectChats.delete(targetUserId);
+      });
+      inFlightDirectChats.set(targetUserId, request);
+      return request;
+    },
     onSuccess: (conversation) => {
       upsertConversationInCache(queryClient, conversation);
       void invokeJoinConversation(conversation.id);
