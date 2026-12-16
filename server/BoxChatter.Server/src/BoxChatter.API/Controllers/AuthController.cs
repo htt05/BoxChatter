@@ -1,9 +1,12 @@
+using System.Text;
+using System.Text.Json;
 using BoxChatter.API.Extensions;
 using BoxChatter.API.Filters;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Application.Models.Requests;
 using BoxChatter.Application.Models.Responses;
 using BoxChatter.Application.Models.Settings;
+using BoxChatter.Domain.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,8 +20,13 @@ namespace BoxChatter.API.Controllers
     /// </summary>
     [ApiController]
     [Route("api/auth")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public class AuthController : ControllerBase
     {
+        private static readonly JsonSerializerOptions _jsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
         private readonly IAuthService _authService;
         private readonly JwtSettings _jwtSettings;
         private readonly IValidator<RegisterRequest> _registerValidator;
@@ -108,7 +116,7 @@ namespace BoxChatter.API.Controllers
         }
 
         /// <summary>
-        /// Rotates the HttpOnly refresh token cookie and issues a new access token.
+        /// Rotates the refresh token (from JSON body or HttpOnly cookie) and issues a new access token.
         /// </summary>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         /// <returns>The refreshed authentication response.</returns>
@@ -122,7 +130,7 @@ namespace BoxChatter.API.Controllers
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
         public async Task<ActionResult<AuthResponse>> RefreshToken(CancellationToken cancellationToken)
         {
-            var rawRefreshToken = Request.Cookies[_jwtSettings.CookieName];
+            var rawRefreshToken = await ResolveRefreshTokenAsync(cancellationToken);
             var ipAddress = GetClientIpAddress();
 
             var (response, newRawRefreshToken) = await _authService.RefreshTokenAsync(
@@ -139,7 +147,7 @@ namespace BoxChatter.API.Controllers
         }
 
         /// <summary>
-        /// Revokes the active refresh token and clears the refresh token cookie.
+        /// Revokes the active refresh token (from JSON body or HttpOnly cookie) and clears the refresh token cookie.
         /// </summary>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         /// <returns>An empty 200 OK response.</returns>
@@ -150,7 +158,7 @@ namespace BoxChatter.API.Controllers
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> Logout(CancellationToken cancellationToken)
         {
-            var rawRefreshToken = Request.Cookies[_jwtSettings.CookieName];
+            var rawRefreshToken = await ResolveRefreshTokenAsync(cancellationToken);
             var currentUserId = User.TryGetCurrentUserId();
             await _authService.LogoutAsync(rawRefreshToken, currentUserId, cancellationToken);
 
@@ -202,6 +210,33 @@ namespace BoxChatter.API.Controllers
 
             DeleteRefreshTokenCookie();
             return Ok();
+        }
+
+        private async Task<string?> ResolveRefreshTokenAsync(CancellationToken cancellationToken)
+        {
+            if (Request.HasJsonContentType() && (Request.ContentLength is null or > 0))
+            {
+                using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
+                var body = await reader.ReadToEndAsync(cancellationToken);
+
+                if (!string.IsNullOrWhiteSpace(body))
+                {
+                    try
+                    {
+                        var payload = JsonSerializer.Deserialize<RefreshTokenRequest>(body, _jsonOptions);
+                        if (!string.IsNullOrWhiteSpace(payload?.RefreshToken))
+                        {
+                            return payload.RefreshToken;
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        throw new AppException("Invalid refresh token payload.", StatusCodes.Status400BadRequest);
+                    }
+                }
+            }
+
+            return Request.Cookies[_jwtSettings.CookieName];
         }
 
         private string? GetClientIpAddress()

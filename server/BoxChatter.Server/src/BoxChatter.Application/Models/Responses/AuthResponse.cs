@@ -11,6 +11,12 @@ namespace BoxChatter.Application.Models.Responses
         public string AccessToken { get; set; } = string.Empty;
 
         /// <summary>
+        /// Gets or sets the refresh token for clients using token-body persistence across origins.
+        /// Remains <c>null</c> on refresh calls where rotation did not occur.
+        /// </summary>
+        public string? RefreshToken { get; set; }
+
+        /// <summary>
         /// Gets or sets the UTC expiration timestamp of the access token.
         /// </summary>
         public DateTime ExpiresAt { get; set; }

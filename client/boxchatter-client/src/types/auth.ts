@@ -13,6 +13,7 @@ export interface UserSummary {
 
 export interface AuthResponse {
   accessToken: string;
+  refreshToken?: string | null;
   expiresAt: string;
   user: UserSummary;
 }

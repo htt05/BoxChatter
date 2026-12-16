@@ -1,4 +1,5 @@
 import { axiosClient } from '@/api/axiosClient';
+import { getStoredRefreshToken } from '@/stores/useAuthStore';
 import type {
   AuthResponse,
   ChangePasswordRequest,
@@ -18,13 +19,19 @@ export const authApi = {
     return data;
   },
 
-  refreshToken: async (): Promise<AuthResponse> => {
-    const { data } = await axiosClient.post<AuthResponse>('/api/auth/refresh-token');
+  refreshToken: async (refreshToken?: string | null): Promise<AuthResponse> => {
+    const token = refreshToken ?? getStoredRefreshToken();
+    const { data } = await axiosClient.post<AuthResponse>('/api/auth/refresh-token', {
+      refreshToken: token,
+    });
     return data;
   },
 
-  logout: async (): Promise<void> => {
-    await axiosClient.post('/api/auth/logout');
+  logout: async (refreshToken?: string | null): Promise<void> => {
+    const token = refreshToken ?? getStoredRefreshToken();
+    await axiosClient.post('/api/auth/logout', {
+      refreshToken: token,
+    });
   },
 
   getMe: async (): Promise<UserSummary> => {
