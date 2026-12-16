@@ -49,6 +49,7 @@ export function ChatInput({
   const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
   const typingTimeoutRef = useRef<number | null>(null);
   const isTypingRef = useRef(false);
+  const isSubmittingRef = useRef(false);
 
   const syncSelection = () => {
     const el = textareaRef.current;
@@ -156,10 +157,11 @@ export function ChatInput({
 
   const handleSubmit = async () => {
     const trimmed = text.trim();
-    if ((!trimmed && !attachment) || isSending || isUploading || disabled) {
+    if ((!trimmed && !attachment) || isSending || isUploading || disabled || isSubmittingRef.current) {
       return;
     }
 
+    isSubmittingRef.current = true;
     stopTyping();
 
     const payload: SendMessageRequest = attachment
@@ -183,13 +185,19 @@ export function ChatInput({
       setAttachment(null);
     } catch {
       // Error feedback and cache invalidation are handled by useSendMessage.
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) {
+      return;
+    }
+
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      if (!disabled && !isAiStreaming && !isSending) {
+      if (!disabled && !isAiStreaming && !isSending && !isSubmittingRef.current) {
         void handleSubmit();
       }
     }
