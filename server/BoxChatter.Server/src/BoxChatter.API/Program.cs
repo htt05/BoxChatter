@@ -38,6 +38,7 @@ namespace BoxChatter.API
             builder.Services.AddRateLimitingPolicies();
             builder.Services.AddHostedService<RefreshTokenCleanupService>();
             builder.Services.AddHostedService<RssSyncBackgroundService>();
+            builder.Services.AddHostedService<WebPushBackgroundService>();
             builder.Services.AddSignalR()
                 .AddJsonProtocol(options =>
                 {

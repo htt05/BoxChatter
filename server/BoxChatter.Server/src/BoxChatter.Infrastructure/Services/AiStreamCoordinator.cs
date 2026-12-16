@@ -22,6 +22,7 @@ namespace BoxChatter.Infrastructure.Services
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly AiSettings _settings;
         private readonly ILogger<AiStreamCoordinator> _logger;
+        private readonly IWebPushService? _webPushService;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AiStreamCoordinator"/> class.
@@ -29,14 +30,17 @@ namespace BoxChatter.Infrastructure.Services
         /// <param name="scopeFactory">The service scope factory for background execution.</param>
         /// <param name="settings">The AI configuration settings.</param>
         /// <param name="logger">The logger instance.</param>
+        /// <param name="webPushService">Optional Web Push queue service.</param>
         public AiStreamCoordinator(
             IServiceScopeFactory scopeFactory,
             IOptions<AiSettings> settings,
-            ILogger<AiStreamCoordinator> logger)
+            ILogger<AiStreamCoordinator> logger,
+            IWebPushService? webPushService = null)
         {
             _scopeFactory = scopeFactory;
             _settings = settings.Value;
             _logger = logger;
+            _webPushService = webPushService;
         }
 
         /// <inheritdoc />
@@ -156,6 +160,13 @@ namespace BoxChatter.Infrastructure.Services
                         conversationId,
                         tempMessageId,
                         savedResponse);
+
+                    _webPushService?.EnqueueMessagePush(new PushDispatchWorkItem(
+                        [triggeringUserId],
+                        conversationId,
+                        string.IsNullOrWhiteSpace(savedResponse.Sender.FullName) ? "BoxChatter AI" : savedResponse.Sender.FullName,
+                        PushPayloadHelper.FormatMessagePreview(savedResponse.MessageType, savedResponse.Content),
+                        savedResponse.Sender.AvatarUrl));
                 }
             }
             catch (Exception ex)

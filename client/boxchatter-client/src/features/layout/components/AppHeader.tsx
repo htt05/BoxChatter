@@ -18,27 +18,21 @@ import {
 import { useIsMobile } from '@/hooks/useResponsive';
 import {
   Home,
-  KeyRound,
-  LogOut,
   MessageCircle,
   Moon,
   Sun,
-  User,
   Users,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { UserAvatar } from '@/components/ui/UserAvatar';
-import { useLogout } from '@/features/auth/hooks/useAuth';
 import { useConversations } from '@/features/chat/hooks/useChat';
 import { formatLastMessagePreview } from '@/features/chat/utils/chatHelpers';
 import { formatRelativeTime } from '@/features/feed/utils/dateTime';
+import { AccountMenu } from '@/features/layout/components/AccountMenu';
 import { HeaderSearchBar } from '@/features/layout/components/HeaderSearchBar';
 import classes from '@/features/layout/components/MainLayout.module.css';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
-import { useNotificationSound } from '@/hooks/useNotificationSound';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
 
@@ -63,13 +57,11 @@ export function AppHeader({
   const computedColorScheme = useComputedColorScheme('light');
   const isMobile = useIsMobile();
   const user = useAuthStore((state) => state.user);
-  const logoutMutation = useLogout();
   const navigate = useNavigate();
   const location = useLocation();
   const { data: conversations = [] } = useConversations();
   const openWindow = useChatStore((state) => state.openWindow);
   const setActiveConversation = useChatStore((state) => state.setActiveConversation);
-  const { isMuted, toggleMuted } = useNotificationSound();
   const totalUnreadCount = conversations.reduce((sum, conv) => sum + conv.unreadCount, 0);
 
   return (
@@ -229,60 +221,11 @@ export function AppHeader({
           <NotificationBell />
 
           {user && (
-            <Menu position="bottom-end" width={220}>
-              <Menu.Target>
-                <UnstyledButton
-                  aria-label="Menu tài khoản"
-                  w={isMobile ? 40 : undefined}
-                  h={isMobile ? 40 : undefined}
-                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <UserAvatar src={user.avatarUrl} name={user.fullName} size={36} />
-                </UnstyledButton>
-              </Menu.Target>
-
-              <Menu.Dropdown>
-                <Menu.Label>
-                  <Text size="sm" fw={600} truncate>
-                    {user.fullName}
-                  </Text>
-                  <Text size="xs" c="dimmed" truncate>
-                    @{user.username}
-                  </Text>
-                </Menu.Label>
-
-                <Menu.Divider />
-
-                <Menu.Item
-                  leftSection={<User size={15} />}
-                  onClick={() => navigate(`/profile/${user.id}`)}
-                >
-                  Trang cá nhân
-                </Menu.Item>
-
-                <Menu.Item leftSection={<KeyRound size={15} />} onClick={onOpenChangePassword}>
-                  Đổi mật khẩu
-                </Menu.Item>
-
-                <Menu.Item
-                  leftSection={isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                  onClick={toggleMuted}
-                >
-                  {isMuted ? 'Âm thanh: Đang tắt' : 'Âm thanh: Đang bật'}
-                </Menu.Item>
-
-                <Menu.Divider />
-
-                <Menu.Item
-                  color="red"
-                  leftSection={<LogOut size={15} />}
-                  disabled={logoutMutation.isPending}
-                  onClick={() => logoutMutation.mutate()}
-                >
-                  Đăng xuất
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
+            <AccountMenu
+              user={user}
+              isMobile={isMobile}
+              onOpenChangePassword={onOpenChangePassword}
+            />
           )}
         </Group>
       </Group>

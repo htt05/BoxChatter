@@ -19,8 +19,13 @@ import {
   rollbackOptimisticMarkAsRead,
 } from '@/features/notifications/hooks/useNotifications';
 import { getNotificationTargetUrl } from '@/features/notifications/utils/notificationHelpers';
+import {
+  dismissConversationNotice,
+  getViewportFlags,
+  notifyIncomingMessage,
+} from '@/features/notifications/hooks/useMessageNotifier';
+import { isConversationActivelyViewed } from '@/features/notifications/utils/messageNotificationHelpers';
 import { userQueryKeys } from '@/features/profile/hooks/useProfile';
-import { playMessageNotificationSound } from '@/hooks/useNotificationSound';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
@@ -300,6 +305,18 @@ export function useSignalR(): void {
 
     connection.on('ReceiveMessage', (message: MessageItem) => {
       const currentUserId = useAuthStore.getState().user?.id;
+      const isIncoming = message.sender.id !== currentUserId;
+      const { isMobile, isTabletOrBelow } = getViewportFlags();
+      const isActivelyViewed =
+        isIncoming &&
+        isConversationActivelyViewed({
+          conversationId: message.conversationId,
+          pathname: window.location.pathname,
+          search: window.location.search,
+          isMobile,
+          isTabletOrBelow,
+        });
+
       clearTypingForUser(message.conversationId, message.sender.id);
       appendMessageToCache(queryClient, message);
 
@@ -314,11 +331,10 @@ export function useSignalR(): void {
             return conv;
           }
           foundConversation = true;
-          const isIncoming = message.sender.id !== currentUserId;
           return {
             ...conv,
             updatedAt: message.createdAt,
-            unreadCount: isIncoming ? conv.unreadCount + 1 : 0,
+            unreadCount: !isIncoming || isActivelyViewed ? 0 : conv.unreadCount + 1,
             lastMessage: {
               id: message.id,
               senderId: message.sender.id,
@@ -340,8 +356,12 @@ export function useSignalR(): void {
         void queryClient.invalidateQueries({ queryKey: ['conversations'] });
       }
 
-      if (message.sender.id !== currentUserId) {
-        playMessageNotificationSound();
+      if (isIncoming) {
+        notifyIncomingMessage({
+          message,
+          queryClient,
+          navigate: navigateRef.current,
+        });
       }
     });
 
@@ -406,33 +426,56 @@ export function useSignalR(): void {
     connection.on(
       'AiStreamEnd',
       (conversationId: string, tempMessageId: string, savedMessage: MessageItem) => {
+        const { isMobile, isTabletOrBelow } = getViewportFlags();
+        const isActivelyViewed = isConversationActivelyViewed({
+          conversationId,
+          pathname: window.location.pathname,
+          search: window.location.search,
+          isMobile,
+          isTabletOrBelow,
+        });
+
         useChatStore.getState().endAiStream(conversationId, tempMessageId);
         appendMessageToCache(queryClient, savedMessage);
 
+        let foundConversation = false;
         queryClient.setQueryData<ConversationItem[]>(['conversations'], (old) => {
           if (!old) {
             return old;
           }
-          const updated = old.map((conv) =>
-            conv.id === conversationId
-              ? {
-                  ...conv,
-                  updatedAt: savedMessage.createdAt,
-                  lastMessage: {
-                    id: savedMessage.id,
-                    senderId: savedMessage.sender.id,
-                    senderName: savedMessage.sender.fullName,
-                    content: savedMessage.content,
-                    messageType: savedMessage.messageType,
-                    isDeleted: savedMessage.isDeleted,
-                    createdAt: savedMessage.createdAt,
-                  },
-                }
-              : conv,
-          );
+          const updated = old.map((conv) => {
+            if (conv.id !== conversationId) {
+              return conv;
+            }
+            foundConversation = true;
+            return {
+              ...conv,
+              updatedAt: savedMessage.createdAt,
+              unreadCount: isActivelyViewed ? 0 : conv.unreadCount + 1,
+              lastMessage: {
+                id: savedMessage.id,
+                senderId: savedMessage.sender.id,
+                senderName: savedMessage.sender.fullName,
+                content: savedMessage.content,
+                messageType: savedMessage.messageType,
+                isDeleted: savedMessage.isDeleted,
+                createdAt: savedMessage.createdAt,
+              },
+            };
+          });
           return [...updated].sort(
             (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
           );
+        });
+
+        if (!foundConversation) {
+          void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        }
+
+        notifyIncomingMessage({
+          message: savedMessage,
+          queryClient,
+          navigate: navigateRef.current,
         });
       },
     );
@@ -490,6 +533,9 @@ export function useSignalR(): void {
       'MessageRead',
       (conversationId: string, readerId: string, messageId: string, readAt: string) => {
         const currentUserId = useAuthStore.getState().user?.id;
+        if (readerId === currentUserId) {
+          dismissConversationNotice(conversationId);
+        }
         queryClient.setQueryData<ConversationItem[]>(['conversations'], (old) =>
           old?.map((conv) => {
             if (conv.id !== conversationId) {

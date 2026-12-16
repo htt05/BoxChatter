@@ -1,6 +1,7 @@
 using BoxChatter.Application.Helpers;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Application.Models.Requests;
+using BoxChatter.Application.Models.Settings;
 using BoxChatter.Application.Services;
 using BoxChatter.Domain.Entities;
 using BoxChatter.Domain.Enums;
@@ -10,6 +11,7 @@ using BoxChatter.Infrastructure.Repositories;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace BoxChatter.Tests.Services
@@ -21,6 +23,7 @@ namespace BoxChatter.Tests.Services
     {
         private readonly Mock<IFileStorageService> _fileStorageMock = new();
         private readonly Mock<IChatNotifier> _chatNotifierMock = new();
+        private readonly Mock<IWebPushService> _webPushMock = new();
         private readonly Mock<ILogger<MessageService>> _loggerMock = new();
 
         private static AppDbContext CreateInMemoryContext()
@@ -32,7 +35,7 @@ namespace BoxChatter.Tests.Services
             return new AppDbContext(options);
         }
 
-        private MessageService CreateService(AppDbContext db)
+        private MessageService CreateService(AppDbContext db, AiSettings? aiSettings = null)
         {
             return new MessageService(
                 new MessageRepository(db),
@@ -41,7 +44,9 @@ namespace BoxChatter.Tests.Services
                 _fileStorageMock.Object,
                 _chatNotifierMock.Object,
                 new UnitOfWork(db),
-                _loggerMock.Object);
+                _loggerMock.Object,
+                aiSettings: aiSettings is null ? null : Options.Create(aiSettings),
+                webPushService: _webPushMock.Object);
         }
 
         [Fact]
@@ -215,6 +220,54 @@ namespace BoxChatter.Tests.Services
                 convId,
                 msgId,
                 It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task SendMessageAsync_EnqueuesWebPushForNonBotRecipientsExcludingSender()
+        {
+            // Arrange
+            await using var db = CreateInMemoryContext();
+            var sender = new User { Id = Guid.NewGuid(), Username = "sender", Email = "s@test.com", FullName = "Sender User", PasswordHash = "x" };
+            var recipient = new User { Id = Guid.NewGuid(), Username = "recv", Email = "r@test.com", FullName = "Recipient User", PasswordHash = "x" };
+            var bot = new User { Id = Guid.NewGuid(), Username = "aibot", Email = "bot@test.com", FullName = "BoxChatter AI", PasswordHash = "x", IsBot = true };
+            db.Users.AddRange(sender, recipient, bot);
+
+            var convId = UuidGenerator.NewUuidV7();
+            var now = DateTime.UtcNow;
+            db.Conversations.Add(new Conversation
+            {
+                Id = convId,
+                Type = ConversationType.Group,
+                Name = "Nhóm Dev",
+                CreatedAt = now,
+                UpdatedAt = now,
+                Participants =
+                {
+                    new ConversationParticipant { ConversationId = convId, UserId = sender.Id, Role = ParticipantRole.Admin, JoinedAt = now },
+                    new ConversationParticipant { ConversationId = convId, UserId = recipient.Id, Role = ParticipantRole.Member, JoinedAt = now },
+                    new ConversationParticipant { ConversationId = convId, UserId = bot.Id, Role = ParticipantRole.Member, JoinedAt = now }
+                }
+            });
+            await db.SaveChangesAsync();
+
+            var sut = CreateService(db, new AiSettings { BotUserId = bot.Id });
+
+            // Act
+            await sut.SendMessageAsync(sender.Id, convId, new SendMessageRequest
+            {
+                Content = "Chào cả nhóm!",
+                MessageType = MessageType.Text
+            });
+
+            // Assert
+            _webPushMock.Verify(w => w.EnqueueMessagePush(
+                It.Is<PushDispatchWorkItem>(item =>
+                    item.ConversationId == convId &&
+                    item.Title == "Sender User trong Nhóm Dev" &&
+                    item.Body == "Chào cả nhóm!" &&
+                    item.RecipientUserIds.Count == 1 &&
+                    item.RecipientUserIds[0] == recipient.Id)),
+                Times.Once);
         }
     }
 }

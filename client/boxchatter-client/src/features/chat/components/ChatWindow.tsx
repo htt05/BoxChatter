@@ -1,4 +1,4 @@
-import { type CSSProperties } from 'react';
+import { type CSSProperties, useEffect } from 'react';
 import { Box, Center, Loader, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import {
   useMessages,
   useSendMessage,
 } from '@/features/chat/hooks/useChat';
+import { dismissConversationNotice } from '@/features/notifications/hooks/useMessageNotifier';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { DEFAULT_CHAT_THEME, useChatStore } from '@/stores/useChatStore';
 
@@ -49,6 +50,10 @@ export function ChatWindow({
     useDisclosure(false);
 
   const { data: conversations = [] } = useConversations();
+
+  useEffect(() => {
+    dismissConversationNotice(conversationId);
+  }, [conversationId]);
   const cachedConversation = conversations.find((c) => c.id === conversationId);
 
   const { data: fallbackConversation, isLoading: isConvLoading } = useQuery({

@@ -1,6 +1,9 @@
 {
+  "id": "/",
   "name": "BoxChatter",
   "short_name": "BoxChatter",
+  "start_url": "/",
+  "scope": "/",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",
