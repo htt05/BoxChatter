@@ -1,26 +1,34 @@
 import { create } from 'zustand';
 
 export const SOUND_MUTED_STORAGE_KEY = 'boxchatter_sound_muted';
+export const MESSAGE_TOAST_ENABLED_STORAGE_KEY = 'boxchatter_message_toast_enabled';
+export const BROWSER_NOTIFICATION_ENABLED_STORAGE_KEY = 'boxchatter_browser_notification_enabled';
+export const BROWSER_PROMPT_DISMISSED_STORAGE_KEY = 'boxchatter_browser_prompt_dismissed';
+export const IOS_INSTALL_HINT_DISMISSED_STORAGE_KEY = 'boxchatter_ios_install_hint_dismissed';
 
-function loadStoredSoundMuted(): boolean {
+function loadStoredBoolean(key: string, defaultValue: boolean): boolean {
   if (typeof window === 'undefined') {
-    return false;
+    return defaultValue;
   }
 
   try {
-    return window.localStorage.getItem(SOUND_MUTED_STORAGE_KEY) === 'true';
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) {
+      return defaultValue;
+    }
+    return raw === 'true';
   } catch {
-    return false;
+    return defaultValue;
   }
 }
 
-function saveStoredSoundMuted(muted: boolean): void {
+function saveStoredBoolean(key: string, value: boolean): void {
   if (typeof window === 'undefined') {
     return;
   }
 
   try {
-    window.localStorage.setItem(SOUND_MUTED_STORAGE_KEY, String(muted));
+    window.localStorage.setItem(key, String(value));
   } catch {
     // Ignore storage quota or privacy mode errors
   }
@@ -28,34 +36,81 @@ function saveStoredSoundMuted(muted: boolean): void {
 
 interface NotificationUiState {
   isSoundMuted: boolean;
+  isMessageToastEnabled: boolean;
+  isBrowserNotificationEnabled: boolean;
+  isBrowserPromptDismissed: boolean;
+  isIosInstallHintDismissed: boolean;
   isBellPopoverOpen: boolean;
   knownUnreadIds: Set<string>;
+  initialUnreadNoticeUserId: string | null;
+
   setSoundMuted: (muted: boolean) => void;
   toggleSoundMuted: () => void;
+  setMessageToastEnabled: (enabled: boolean) => void;
+  toggleMessageToastEnabled: () => void;
+  setBrowserNotificationEnabled: (enabled: boolean) => void;
+  setBrowserPromptDismissed: (dismissed: boolean) => void;
+  setIosInstallHintDismissed: (dismissed: boolean) => void;
   setBellPopoverOpen: (open: boolean) => void;
+  setInitialUnreadNoticeUserId: (userId: string | null) => void;
   recordKnownUnreadIds: (ids: string[]) => void;
   removeKnownUnreadIds: (ids: string[]) => void;
   clearKnownUnreadIds: () => void;
+  resetNotificationSessionState: () => void;
 }
 
 export const useNotificationStore = create<NotificationUiState>((set) => ({
-  isSoundMuted: loadStoredSoundMuted(),
+  isSoundMuted: loadStoredBoolean(SOUND_MUTED_STORAGE_KEY, false),
+  isMessageToastEnabled: loadStoredBoolean(MESSAGE_TOAST_ENABLED_STORAGE_KEY, true),
+  isBrowserNotificationEnabled: loadStoredBoolean(BROWSER_NOTIFICATION_ENABLED_STORAGE_KEY, true),
+  isBrowserPromptDismissed: loadStoredBoolean(BROWSER_PROMPT_DISMISSED_STORAGE_KEY, false),
+  isIosInstallHintDismissed: loadStoredBoolean(IOS_INSTALL_HINT_DISMISSED_STORAGE_KEY, false),
   isBellPopoverOpen: false,
   knownUnreadIds: new Set<string>(),
+  initialUnreadNoticeUserId: null,
 
   setSoundMuted: (muted) => {
-    saveStoredSoundMuted(muted);
+    saveStoredBoolean(SOUND_MUTED_STORAGE_KEY, muted);
     set({ isSoundMuted: muted });
   },
 
   toggleSoundMuted: () =>
     set((state) => {
       const nextMuted = !state.isSoundMuted;
-      saveStoredSoundMuted(nextMuted);
+      saveStoredBoolean(SOUND_MUTED_STORAGE_KEY, nextMuted);
       return { isSoundMuted: nextMuted };
     }),
 
+  setMessageToastEnabled: (enabled) => {
+    saveStoredBoolean(MESSAGE_TOAST_ENABLED_STORAGE_KEY, enabled);
+    set({ isMessageToastEnabled: enabled });
+  },
+
+  toggleMessageToastEnabled: () =>
+    set((state) => {
+      const next = !state.isMessageToastEnabled;
+      saveStoredBoolean(MESSAGE_TOAST_ENABLED_STORAGE_KEY, next);
+      return { isMessageToastEnabled: next };
+    }),
+
+  setBrowserNotificationEnabled: (enabled) => {
+    saveStoredBoolean(BROWSER_NOTIFICATION_ENABLED_STORAGE_KEY, enabled);
+    set({ isBrowserNotificationEnabled: enabled });
+  },
+
+  setBrowserPromptDismissed: (dismissed) => {
+    saveStoredBoolean(BROWSER_PROMPT_DISMISSED_STORAGE_KEY, dismissed);
+    set({ isBrowserPromptDismissed: dismissed });
+  },
+
+  setIosInstallHintDismissed: (dismissed) => {
+    saveStoredBoolean(IOS_INSTALL_HINT_DISMISSED_STORAGE_KEY, dismissed);
+    set({ isIosInstallHintDismissed: dismissed });
+  },
+
   setBellPopoverOpen: (open) => set({ isBellPopoverOpen: open }),
+
+  setInitialUnreadNoticeUserId: (userId) => set({ initialUnreadNoticeUserId: userId }),
 
   recordKnownUnreadIds: (ids) =>
     set((state) => {
@@ -89,4 +144,11 @@ export const useNotificationStore = create<NotificationUiState>((set) => ({
     }),
 
   clearKnownUnreadIds: () => set({ knownUnreadIds: new Set<string>() }),
+
+  resetNotificationSessionState: () =>
+    set({
+      isBellPopoverOpen: false,
+      knownUnreadIds: new Set<string>(),
+      initialUnreadNoticeUserId: null,
+    }),
 }));

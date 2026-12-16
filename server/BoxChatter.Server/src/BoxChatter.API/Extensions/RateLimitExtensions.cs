@@ -37,6 +37,11 @@ namespace BoxChatter.API.Extensions
         /// </summary>
         public const string SendMessagePolicy = "send-message";
 
+        /// <summary>
+        /// The rate limit policy name applied to Web Push subscription updates (30 requests per 1 minute).
+        /// </summary>
+        public const string PushSubscriptionPolicy = "push-subscription";
+
         private static readonly JsonSerializerOptions _jsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -72,6 +77,10 @@ namespace BoxChatter.API.Extensions
                 options.AddPolicy(
                     SendMessagePolicy,
                     context => CreateUserOrIpFixedWindowLimiter(context, permitLimit: 60, window: TimeSpan.FromMinutes(1)));
+
+                options.AddPolicy(
+                    PushSubscriptionPolicy,
+                    context => CreateUserOrIpFixedWindowLimiter(context, permitLimit: 30, window: TimeSpan.FromMinutes(1)));
 
                 options.OnRejected = async (context, cancellationToken) =>
                 {
@@ -120,6 +129,7 @@ namespace BoxChatter.API.Extensions
                 CreatePostPolicy => "You are posting too fast. Please wait a few minutes before creating another post.",
                 CreateCommentPolicy => "You are commenting too fast. Please wait a minute and try again.",
                 SendMessagePolicy => "You are sending messages too fast. Please wait a moment and try again.",
+                PushSubscriptionPolicy => "Too many push subscription updates. Please try again in a minute.",
                 _ => "Too many requests. Please try again later."
             };
 

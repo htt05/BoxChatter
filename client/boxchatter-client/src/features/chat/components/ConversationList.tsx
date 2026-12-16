@@ -20,6 +20,7 @@ import classes from '@/features/chat/components/Chat.module.css';
 import { useAiBotProfile, useOpenAiBotChat } from '@/features/chat/hooks/useChat';
 import { formatLastMessagePreview } from '@/features/chat/utils/chatHelpers';
 import { formatRelativeTime } from '@/features/feed/utils/dateTime';
+import { dismissConversationNotice } from '@/features/notifications/hooks/useMessageNotifier';
 import { useNotificationSound } from '@/hooks/useNotificationSound';
 import { useIsMobile } from '@/hooks/useResponsive';
 import { useChatStore } from '@/stores/useChatStore';
@@ -226,7 +227,10 @@ export function ConversationList({
                   <UnstyledButton
                     key={conv.id}
                     className={`${classes.convItem} ${isActive ? classes.convItemActive : ''}`}
-                    onClick={() => onSelectConversation(conv.id)}
+                    onClick={() => {
+                      dismissConversationNotice(conv.id);
+                      onSelectConversation(conv.id);
+                    }}
                   >
                     <Group gap="sm" wrap="nowrap">
                       <UserAvatar

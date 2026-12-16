@@ -28,6 +28,7 @@ namespace BoxChatter.Application.Services
         private readonly ILogger<MessageService> _logger;
         private readonly IAiRateLimitService? _aiRateLimitService;
         private readonly IAiStreamCoordinator? _aiStreamCoordinator;
+        private readonly IWebPushService? _webPushService;
         private readonly AiSettings _aiSettings;
 
         /// <summary>
@@ -43,7 +44,8 @@ namespace BoxChatter.Application.Services
             ILogger<MessageService> logger,
             IAiRateLimitService? aiRateLimitService = null,
             IAiStreamCoordinator? aiStreamCoordinator = null,
-            IOptions<AiSettings>? aiSettings = null)
+            IOptions<AiSettings>? aiSettings = null,
+            IWebPushService? webPushService = null)
         {
             _messageRepository = messageRepository;
             _conversationRepository = conversationRepository;
@@ -55,6 +57,7 @@ namespace BoxChatter.Application.Services
             _aiRateLimitService = aiRateLimitService;
             _aiStreamCoordinator = aiStreamCoordinator;
             _aiSettings = aiSettings?.Value ?? new AiSettings();
+            _webPushService = webPushService;
         }
 
         /// <inheritdoc />
@@ -209,6 +212,8 @@ namespace BoxChatter.Application.Services
             var participantIds = conversation.Participants.Select(p => p.UserId).ToList();
             await _chatNotifier.NotifyMessageReceivedAsync(participantIds, response, cancellationToken);
 
+            EnqueueWebPushIfNeeded(conversation, currentUserId, response);
+
             if (isBotDirectConversation)
             {
                 _aiStreamCoordinator?.EnqueueReply(conversationId, currentUserId);
@@ -274,6 +279,50 @@ namespace BoxChatter.Application.Services
                 message.ConversationId,
                 message.Id,
                 cancellationToken);
+        }
+
+        private void EnqueueWebPushIfNeeded(
+            Conversation conversation,
+            Guid senderId,
+            MessageResponse response)
+        {
+            if (_webPushService is null || response.MessageType == MessageType.System)
+            {
+                return;
+            }
+
+            var recipientIds = conversation.Participants
+                .Where(p => p.UserId != senderId
+                    && p.UserId != _aiSettings.BotUserId
+                    && p.User?.IsBot != true)
+                .Select(p => p.UserId)
+                .Distinct()
+                .ToList();
+
+            if (recipientIds.Count == 0)
+            {
+                return;
+            }
+
+            var senderName = string.IsNullOrWhiteSpace(response.Sender.FullName)
+                ? response.Sender.Username
+                : response.Sender.FullName;
+
+            var title = conversation.Type == ConversationType.Group
+                ? $"{senderName} trong {(string.IsNullOrWhiteSpace(conversation.Name) ? "Nhóm chat" : conversation.Name.Trim())}"
+                : senderName;
+
+            var body = PushPayloadHelper.FormatMessagePreview(response.MessageType, response.Content);
+            var iconUrl = conversation.Type == ConversationType.Group
+                ? conversation.AvatarUrl ?? response.Sender.AvatarUrl
+                : response.Sender.AvatarUrl;
+
+            _webPushService.EnqueueMessagePush(new PushDispatchWorkItem(
+                recipientIds,
+                conversation.Id,
+                title,
+                body,
+                iconUrl));
         }
     }
 }

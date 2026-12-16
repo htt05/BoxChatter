@@ -26,4 +26,10 @@
     --input-fz: 16px;
     font-size: 16px;
   }
+
+  /* Keep top-center notifications below iOS notch / Dynamic Island in standalone PWA */
+  .mantine-Notifications-root[data-position="top-center"] {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    max-width: calc(100vw - 24px);
+  }
 }
