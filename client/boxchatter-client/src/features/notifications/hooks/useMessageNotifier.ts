@@ -61,13 +61,17 @@ export function notifyIncomingMessage({
   navigate: NavigateFunction;
 }): void {
   const currentUserId = useAuthStore.getState().user?.id;
-  if (message.sender.id === currentUserId || message.messageType === 'System') {
+  if (
+    (currentUserId && message.sender.id.toLowerCase() === currentUserId.toLowerCase()) ||
+    message.messageType === 'System'
+  ) {
     return;
   }
 
   const { isMobile, isTabletOrBelow } = getViewportFlags();
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
   const search = typeof window !== 'undefined' ? window.location.search : '';
+  const pageVisibleAndFocused = isPageVisibleAndFocused();
 
   if (
     isConversationActivelyViewed({
@@ -101,10 +105,11 @@ export function notifyIncomingMessage({
 
   if (notifPrefs.isMessageToastEnabled) {
     const toastId = getMessageToastId(message.conversationId);
+    mantineNotifications.hide(toastId);
     mantineNotifications.show({
       id: toastId,
       position: isMobile ? 'top-center' : 'bottom-left',
-      autoClose: 5000,
+      autoClose: pageVisibleAndFocused ? 5000 : false,
       withBorder: true,
       message: createElement(MessageToastContent, {
         title,
@@ -124,7 +129,7 @@ export function notifyIncomingMessage({
     });
   }
 
-  if (!isPageVisibleAndFocused() && notifPrefs.isBrowserNotificationEnabled) {
+  if (!pageVisibleAndFocused && notifPrefs.isBrowserNotificationEnabled) {
     void showBrowserMessageNotification({
       title,
       body,

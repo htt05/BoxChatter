@@ -1,4 +1,5 @@
 import { pushApi } from '@/api/pushApi';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 
 const SYNCED_ENDPOINT_STORAGE_KEY = 'boxchatter_synced_push_endpoint';
 
@@ -171,8 +172,11 @@ export async function syncWebPushSubscription(userId: string, force = false): Pr
 
   if (!config.enabled || !config.publicKey) {
     cachedWebPushSubscribed = false;
+    useNotificationStore.getState().setServerWebPushEnabled(false);
     return false;
   }
+
+  useNotificationStore.getState().setServerWebPushEnabled(true);
 
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
@@ -244,8 +248,11 @@ export async function requestAndSubscribeWebPush(userId?: string): Promise<Subsc
     const config = await pushApi.getConfig();
     if (!config.enabled || !config.publicKey) {
       cachedWebPushSubscribed = false;
+      useNotificationStore.getState().setServerWebPushEnabled(false);
       return 'server-disabled';
     }
+
+    useNotificationStore.getState().setServerWebPushEnabled(true);
 
     let subscription = await registration.pushManager.getSubscription();
     if (!subscription) {

@@ -49,6 +49,7 @@ export function AccountMenu({ user, isMobile, onOpenChangePassword }: AccountMen
   const setBrowserNotificationEnabled = useNotificationStore(
     (state) => state.setBrowserNotificationEnabled,
   );
+  const serverWebPushEnabled = useNotificationStore((state) => state.serverWebPushEnabled);
 
   const [permission, setPermission] = useState(() => getBrowserNotificationPermission());
   const [isUpdatingPush, setIsUpdatingPush] = useState(false);
@@ -68,6 +69,9 @@ export function AccountMenu({ user, isMobile, onOpenChangePassword }: AccountMen
     }
     if (permission === 'default') {
       return 'Thông báo đẩy: Chưa cấp quyền';
+    }
+    if (serverWebPushEnabled === false) {
+      return 'Thông báo đẩy: Server chưa bật';
     }
     return isBrowserNotificationEnabled
       ? 'Thông báo đẩy: Đang bật'
@@ -125,15 +129,19 @@ export function AccountMenu({ user, isMobile, onOpenChangePassword }: AccountMen
       const result = await requestAndSubscribeWebPush(user.id);
       setPermission(getBrowserNotificationPermission());
 
-      if (result === 'granted' || result === 'server-disabled') {
+      if (result === 'granted') {
         setBrowserNotificationEnabled(true);
         notifications.show({
           title: 'Đã bật thông báo đẩy',
-          message:
-            result === 'granted'
-              ? 'Thông báo đẩy đã sẵn sàng cho thiết bị này.'
-              : 'Đã bật thông báo trình duyệt.',
+          message: 'Thông báo đẩy đã sẵn sàng cho thiết bị này.',
           color: 'green',
+        });
+      } else if (result === 'server-disabled') {
+        setBrowserNotificationEnabled(true);
+        notifications.show({
+          title: 'Server chưa cấu hình Web Push',
+          message: 'Đã bật thông báo khi mở tab, nhưng Push nền cần cấu hình VAPID trên server.',
+          color: 'orange',
         });
       } else if (result === 'denied') {
         setBrowserNotificationEnabled(false);

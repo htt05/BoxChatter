@@ -97,8 +97,8 @@ export function BrowserNotificationBanner() {
         setBrowserNotificationEnabled(true);
         setBrowserPromptDismissed(true);
         notifications.show({
-          title: 'Đã cấp quyền thông báo',
-          message: 'Trình duyệt đã sẵn sàng nhận thông báo khi chạy nền.',
+          title: 'Đã cấp quyền thông báo trình duyệt',
+          message: 'Server chưa bật VAPID Web Push nên thông báo nền khi đóng tab chưa khả dụng.',
           color: 'blue',
         });
       } else if (result === 'denied') {

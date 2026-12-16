@@ -296,12 +296,17 @@ export function ChatInput({
           ref={textareaRef}
           id={`chat-message-input-${conversationId}`}
           name="chatMessage"
+          size={isMobile ? 'md' : 'sm'}
           flex={1}
+          style={{ minWidth: 0 }}
           autosize
           minRows={1}
           maxRows={4}
           maxLength={isAiConversation ? 2000 : 5000}
           radius="xl"
+          enterKeyHint="send"
+          inputMode="text"
+          autoComplete="off"
           placeholder={
             disabled && blockedMessage
               ? 'Không thể gửi tin nhắn'
@@ -314,7 +319,12 @@ export function ChatInput({
           value={text}
           disabled={disabled}
           onSelect={syncSelection}
-          onClick={syncSelection}
+          onClick={() => {
+            if (!disabled && textareaRef.current && document.activeElement !== textareaRef.current) {
+              textareaRef.current.focus();
+            }
+            syncSelection();
+          }}
           onKeyUp={syncSelection}
           onBlur={syncSelection}
           onChange={(event) => handleTextChange(event.currentTarget.value)}

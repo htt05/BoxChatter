@@ -8,6 +8,7 @@ import {
 import { notifications as mantineNotifications } from '@mantine/notifications';
 import { type InfiniteData, type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { authApi } from '@/api/authApi';
 import { notificationApi } from '@/api/notificationApi';
 import { friendQueryKeys } from '@/features/friends/hooks/useFriends';
 import { NotificationToastContent } from '@/features/notifications/components/NotificationToastContent';
@@ -36,6 +37,39 @@ import type { NotificationItem, NotificationPagedResponse } from '@/types/notifi
 import type { CursorPagedResponse } from '@/types/post';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000';
+
+function isJwtExpiringSoon(token: string, bufferSeconds = 30): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) {
+      return true;
+    }
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(window.atob(padded)) as { exp?: number };
+    if (typeof payload.exp !== 'number') {
+      return false;
+    }
+    return payload.exp * 1000 <= Date.now() + bufferSeconds * 1000;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveSignalRAccessToken(): Promise<string> {
+  const currentToken = useAuthStore.getState().accessToken;
+  if (currentToken && !isJwtExpiringSoon(currentToken)) {
+    return currentToken;
+  }
+
+  try {
+    const refreshed = await authApi.refreshToken();
+    useAuthStore.getState().setAuth(refreshed.accessToken, refreshed.user, refreshed.refreshToken);
+    return refreshed.accessToken;
+  } catch {
+    return currentToken ?? '';
+  }
+}
 
 let sharedConnection: HubConnection | null = null;
 
@@ -243,7 +277,7 @@ export function useSignalR(): void {
 
     const connection = new HubConnectionBuilder()
       .withUrl(`${API_BASE_URL}/hubs/chatter`, {
-        accessTokenFactory: () => useAuthStore.getState().accessToken ?? '',
+        accessTokenFactory: resolveSignalRAccessToken,
       })
       .withAutomaticReconnect([0, 2000, 5000, 10000, 20000])
       .configureLogging(LogLevel.Warning)
@@ -305,7 +339,8 @@ export function useSignalR(): void {
 
     connection.on('ReceiveMessage', (message: MessageItem) => {
       const currentUserId = useAuthStore.getState().user?.id;
-      const isIncoming = message.sender.id !== currentUserId;
+      const isIncoming =
+        !currentUserId || message.sender.id.toLowerCase() !== currentUserId.toLowerCase();
       const { isMobile, isTabletOrBelow } = getViewportFlags();
       const isActivelyViewed =
         isIncoming &&
@@ -372,9 +407,11 @@ export function useSignalR(): void {
         (incremented || !incoming.isRead)
       ) {
         const toastId = `notif-${incoming.id}`;
+        const { isMobile } = getViewportFlags();
+        mantineNotifications.hide(toastId);
         mantineNotifications.show({
           id: toastId,
-          position: 'bottom-left',
+          position: isMobile ? 'top-center' : 'bottom-left',
           autoClose: 5000,
           withBorder: true,
           message: createElement(NotificationToastContent, {
@@ -533,7 +570,9 @@ export function useSignalR(): void {
       'MessageRead',
       (conversationId: string, readerId: string, messageId: string, readAt: string) => {
         const currentUserId = useAuthStore.getState().user?.id;
-        if (readerId === currentUserId) {
+        const isCurrentReader =
+          Boolean(currentUserId) && readerId.toLowerCase() === currentUserId!.toLowerCase();
+        if (isCurrentReader) {
           dismissConversationNotice(conversationId);
         }
         queryClient.setQueryData<ConversationItem[]>(['conversations'], (old) =>
@@ -543,9 +582,9 @@ export function useSignalR(): void {
             }
             return {
               ...conv,
-              unreadCount: readerId === currentUserId ? 0 : conv.unreadCount,
+              unreadCount: isCurrentReader ? 0 : conv.unreadCount,
               participants: conv.participants.map((p) =>
-                p.userId === readerId
+                p.userId.toLowerCase() === readerId.toLowerCase()
                   ? { ...p, lastReadMessageId: messageId, lastReadAt: readAt }
                   : p,
               ),

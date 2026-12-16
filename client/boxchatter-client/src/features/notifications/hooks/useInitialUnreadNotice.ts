@@ -3,20 +3,21 @@ import { notifications as mantineNotifications } from '@mantine/notifications';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useConversations } from '@/features/chat/hooks/useChat';
 import { MessageToastContent } from '@/features/notifications/components/MessageToastContent';
-import { dismissInitialUnreadNotice } from '@/features/notifications/hooks/useMessageNotifier';
+import {
+  dismissInitialUnreadNotice,
+  getViewportFlags,
+} from '@/features/notifications/hooks/useMessageNotifier';
 import {
   buildInitialUnreadSummary,
   INITIAL_UNREAD_TOAST_ID,
   openConversationFromNotice,
 } from '@/features/notifications/utils/messageNotificationHelpers';
-import { useIsMobile } from '@/hooks/useResponsive';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 
 export function useInitialUnreadNotice(): void {
   const location = useLocation();
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
   const userId = useAuthStore((state) => state.user?.id ?? null);
   const initialUnreadNoticeUserId = useNotificationStore(
     (state) => state.initialUnreadNoticeUserId,
@@ -63,7 +64,9 @@ export function useInitialUnreadNotice(): void {
     }
 
     const targetConversation = summary.latestUnreadConversation;
+    const { isMobile } = getViewportFlags();
 
+    mantineNotifications.hide(INITIAL_UNREAD_TOAST_ID);
     mantineNotifications.show({
       id: INITIAL_UNREAD_TOAST_ID,
       position: isMobile ? 'top-center' : 'bottom-left',
@@ -79,7 +82,7 @@ export function useInitialUnreadNotice(): void {
             conversationId: targetConversation.id,
             pathname: window.location.pathname,
             search: window.location.search,
-            isMobile,
+            isMobile: getViewportFlags().isMobile,
             navigate,
           });
         },
@@ -89,7 +92,6 @@ export function useInitialUnreadNotice(): void {
     conversations,
     initialUnreadNoticeUserId,
     isMessageToastEnabled,
-    isMobile,
     isSuccess,
     location.pathname,
     location.search,

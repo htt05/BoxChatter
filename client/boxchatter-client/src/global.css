@@ -1,3 +1,11 @@
+.mantine-Notifications-root {
+  pointer-events: none;
+}
+
+.mantine-Notifications-notification {
+  pointer-events: auto;
+}
+
 @media (max-width: 47.99em) {
   .mantine-Burger-root {
     width: 40px !important;

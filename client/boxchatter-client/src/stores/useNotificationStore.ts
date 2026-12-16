@@ -43,6 +43,7 @@ interface NotificationUiState {
   isBellPopoverOpen: boolean;
   knownUnreadIds: Set<string>;
   initialUnreadNoticeUserId: string | null;
+  serverWebPushEnabled: boolean | null;
 
   setSoundMuted: (muted: boolean) => void;
   toggleSoundMuted: () => void;
@@ -53,6 +54,7 @@ interface NotificationUiState {
   setIosInstallHintDismissed: (dismissed: boolean) => void;
   setBellPopoverOpen: (open: boolean) => void;
   setInitialUnreadNoticeUserId: (userId: string | null) => void;
+  setServerWebPushEnabled: (enabled: boolean | null) => void;
   recordKnownUnreadIds: (ids: string[]) => void;
   removeKnownUnreadIds: (ids: string[]) => void;
   clearKnownUnreadIds: () => void;
@@ -68,6 +70,7 @@ export const useNotificationStore = create<NotificationUiState>((set) => ({
   isBellPopoverOpen: false,
   knownUnreadIds: new Set<string>(),
   initialUnreadNoticeUserId: null,
+  serverWebPushEnabled: null,
 
   setSoundMuted: (muted) => {
     saveStoredBoolean(SOUND_MUTED_STORAGE_KEY, muted);
@@ -112,6 +115,8 @@ export const useNotificationStore = create<NotificationUiState>((set) => ({
 
   setInitialUnreadNoticeUserId: (userId) => set({ initialUnreadNoticeUserId: userId }),
 
+  setServerWebPushEnabled: (enabled) => set({ serverWebPushEnabled: enabled }),
+
   recordKnownUnreadIds: (ids) =>
     set((state) => {
       if (ids.length === 0) {
@@ -150,5 +155,6 @@ export const useNotificationStore = create<NotificationUiState>((set) => ({
       isBellPopoverOpen: false,
       knownUnreadIds: new Set<string>(),
       initialUnreadNoticeUserId: null,
+      serverWebPushEnabled: null,
     }),
 }));
