@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
 import { chatApi } from '@/api/chatApi';
+import { dismissConversationNotice } from '@/features/notifications/hooks/useMessageNotifier';
 import {
   appendMessageToCache,
   invokeJoinConversation,
@@ -268,6 +269,7 @@ export function useMarkAsRead() {
       }
     },
     onSuccess: (_data, { conversationId, messageId }) => {
+      dismissConversationNotice(conversationId);
       const now = new Date().toISOString();
       queryClient.setQueryData<ConversationItem[]>(chatQueryKeys.conversations, (old) =>
         old?.map((conv) => {

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '@/api/authApi';
+import { unsubscribeWebPush } from '@/features/notifications/utils/browserNotification';
 import { stopSignalR } from '@/hooks/useSignalR';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
@@ -20,8 +21,9 @@ export function useLogin() {
     mutationFn: (payload: LoginRequest) => authApi.login(payload),
     onSuccess: (data) => {
       setAuth(data.accessToken, data.user);
-      const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
-      navigate(from || '/', { replace: true });
+      const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
+      const targetUrl = from?.pathname ? `${from.pathname}${from.search ?? ''}` : '/';
+      navigate(targetUrl, { replace: true });
     },
   });
 }
@@ -52,6 +54,12 @@ export function useLogout() {
   return useMutation({
     mutationFn: async () => {
       try {
+        await unsubscribeWebPush();
+      } catch {
+        // Never block logout on push unsubscribe failures
+      }
+
+      try {
         await authApi.logout();
       } finally {
         await stopSignalR();
@@ -59,7 +67,10 @@ export function useLogout() {
     },
     onSettled: () => {
       useChatStore.getState().resetChatState();
-      useNotificationStore.getState().clearKnownUnreadIds();
+      useNotificationStore.getState().resetNotificationSessionState();
+      if (typeof document !== 'undefined') {
+        document.title = 'BOXCHATTER';
+      }
       queryClient.clear();
       clearAuth();
       navigate('/login', { replace: true });
@@ -73,7 +84,14 @@ export function useChangePassword(onSuccessCallback?: () => void) {
 
   return useMutation({
     mutationFn: (payload: ChangePasswordRequest) => authApi.changePassword(payload),
-    onSuccess: () => {
+    onSuccess: async () => {
+      await unsubscribeWebPush();
+      await stopSignalR();
+      useChatStore.getState().resetChatState();
+      useNotificationStore.getState().resetNotificationSessionState();
+      if (typeof document !== 'undefined') {
+        document.title = 'BOXCHATTER';
+      }
       notifications.show({
         title: 'Đã cập nhật mật khẩu',
         message: 'Mật khẩu của bạn đã được thay đổi. Vui lòng đăng nhập lại.',

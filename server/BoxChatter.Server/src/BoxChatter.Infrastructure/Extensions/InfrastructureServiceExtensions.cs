@@ -5,6 +5,7 @@ using BoxChatter.Infrastructure.Data;
 using BoxChatter.Infrastructure.Repositories;
 using BoxChatter.Infrastructure.Security;
 using BoxChatter.Infrastructure.Services;
+using Lib.Net.Http.WebPush;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,6 +60,7 @@ namespace BoxChatter.Infrastructure.Extensions
             services.AddScoped<IConversationRepository, ConversationRepository>();
             services.AddScoped<IMessageRepository, MessageRepository>();
             services.AddScoped<INotificationRepository, NotificationRepository>();
+            services.AddScoped<IUserPushSubscriptionRepository, UserPushSubscriptionRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             services.AddSingleton<IPresenceTracker, InMemoryPresenceTracker>();
@@ -83,6 +85,17 @@ namespace BoxChatter.Infrastructure.Extensions
             services.AddSingleton<IAiRateLimitService, AiRateLimitService>();
             services.AddSingleton<IAiStreamCoordinator, AiStreamCoordinator>();
             services.AddScoped<IAiChatService, GeminiAiChatService>();
+
+            var webPushSection = configuration.GetSection(WebPushSettings.SectionName);
+            services.Configure<WebPushSettings>(webPushSection);
+            services.AddHttpClient<PushServiceClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+            });
+            services.AddScoped<IPushTransportClient, LibNetPushTransportClient>();
+            services.AddSingleton<WebPushService>();
+            services.AddSingleton<IWebPushService>(sp => sp.GetRequiredService<WebPushService>());
+            services.AddScoped<IWebPushDispatcher, WebPushDispatcher>();
 
             var cloudinarySection = configuration.GetSection(CloudinarySettings.SectionName);
             services.Configure<CloudinarySettings>(cloudinarySection);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Box, Button, Group, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import { useQueryClient } from '@tanstack/react-query';
 import { MessageCircle, SquarePen, Users } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -17,6 +18,7 @@ import { useChatStore } from '@/stores/useChatStore';
 
 export function MessagesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const currentUserId = useAuthStore((state) => state.user?.id ?? '');
   const activeConversationId = useChatStore((state) => state.activeConversationId);
   const setActiveConversation = useChatStore((state) => state.setActiveConversation);
@@ -35,10 +37,16 @@ export function MessagesPage() {
 
   const queryConvId = searchParams.get('conv');
   const resolvedActiveId =
-    (queryConvId && conversations.some((c) => c.id === queryConvId) ? queryConvId : null) ??
+    queryConvId ??
     (activeConversationId && conversations.some((c) => c.id === activeConversationId)
       ? activeConversationId
       : null);
+
+  useEffect(() => {
+    if (queryConvId && !isLoading && !conversations.some((c) => c.id === queryConvId)) {
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    }
+  }, [conversations, isLoading, queryClient, queryConvId]);
 
   const activeConversation = conversations.find((c) => c.id === resolvedActiveId) ?? null;
   const isMobileThreadVisible = Boolean(
