@@ -213,40 +213,4 @@ describe('useSignalR notification cache sync', () => {
     expect(updatedReply?.replyToMessage?.content).toBeNull();
     expect(updatedReply?.replyToMessage?.mediaUrl).toBeNull();
   });
-
-  it('replaces matching optimistic message when confirmed SignalR message arrives first', () => {
-    const queryClient = new QueryClient();
-    const optimisticMsg: MessageItem = {
-      id: 'optimistic-123',
-      conversationId: 'conv-1',
-      sender: { id: 'u-1', username: 'alice', fullName: 'Alice', avatarUrl: null },
-      content: 'Fast message',
-      mediaUrl: null,
-      messageType: 'Text',
-      isDeleted: false,
-      deletedAt: null,
-      createdAt: '2026-12-17T06:00:00Z',
-    };
-    const confirmedMsg: MessageItem = {
-      ...optimisticMsg,
-      id: 'server-msg-123',
-      createdAt: '2026-12-17T06:00:01Z',
-    };
-
-    queryClient.setQueryData(
-      ['messages', 'conv-1'],
-      {
-        pages: [{ items: [optimisticMsg], nextCursor: null, hasMore: false }] satisfies CursorPagedResponse<MessageItem>[],
-        pageParams: [undefined],
-      },
-    );
-
-    appendMessageToCache(queryClient, confirmedMsg);
-
-    const updated = queryClient.getQueryData<{ pages: CursorPagedResponse<MessageItem>[] }>([
-      'messages',
-      'conv-1',
-    ]);
-    expect(updated?.pages[0].items.map((m) => m.id)).toEqual(['server-msg-123']);
-  });
 });

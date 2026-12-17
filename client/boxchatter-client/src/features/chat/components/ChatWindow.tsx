@@ -166,7 +166,6 @@ export function ChatWindow({
       />
 
       <ChatInput
-        key={conversationId}
         conversationId={conversationId}
         disabled={isBlockedDirect}
         blockedMessage={blockedMessage}

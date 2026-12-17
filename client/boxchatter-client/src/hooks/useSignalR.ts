@@ -169,32 +169,6 @@ export function appendMessageToCache(
       }
 
       const [firstPage, ...restPages] = oldData.pages;
-
-      if (!message.id.startsWith('optimistic-')) {
-        let matchIndex = -1;
-        for (let i = firstPage.items.length - 1; i >= 0; i -= 1) {
-          const item = firstPage.items[i];
-          if (
-            item.id.startsWith('optimistic-') &&
-            item.sender.id === message.sender.id &&
-            item.messageType === message.messageType &&
-            (item.content ?? null) === (message.content ?? null) &&
-            (item.mediaUrl ?? null) === (message.mediaUrl ?? null)
-          ) {
-            matchIndex = i;
-            break;
-          }
-        }
-
-        if (matchIndex !== -1) {
-          const nextItems = firstPage.items.map((item, idx) => (idx === matchIndex ? message : item));
-          return {
-            ...oldData,
-            pages: [{ ...firstPage, items: nextItems }, ...restPages],
-          };
-        }
-      }
-
       return {
         ...oldData,
         pages: [
