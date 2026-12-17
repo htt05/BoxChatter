@@ -127,12 +127,16 @@ export function useConversations() {
 }
 
 export function useMessages(conversationId: string | null) {
+  const isSignalRConnected = useChatStore((state) => state.isSignalRConnected);
+
   return useInfiniteQuery({
     queryKey: chatQueryKeys.messages(conversationId ?? ''),
     queryFn: ({ pageParam }) => chatApi.getMessages(conversationId!, pageParam, 25),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.nextCursor ?? undefined) : undefined),
     enabled: Boolean(conversationId),
+    refetchOnMount: 'always',
+    refetchInterval: isSignalRConnected ? false : 4000,
   });
 }
 

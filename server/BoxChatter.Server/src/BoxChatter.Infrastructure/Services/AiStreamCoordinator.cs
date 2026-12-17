@@ -88,15 +88,31 @@ namespace BoxChatter.Infrastructure.Services
                     .OrderByDescending(m => m.CreatedAt)
                     .ThenByDescending(m => m.Id)
                     .Take(contextLimit)
-                    .Select(m => new { m.SenderId, m.Content })
+                    .Select(m => new
+                    {
+                        m.SenderId,
+                        m.Content,
+                        ReplyContent = m.ReplyToMessage != null && !m.ReplyToMessage.IsDeleted
+                            ? m.ReplyToMessage.Content
+                            : null,
+                        ReplySenderName = m.ReplyToMessage != null
+                            ? m.ReplyToMessage.Sender.FullName
+                            : null
+                    })
                     .ToListAsync();
 
                 recentMessages.Reverse();
 
                 var history = recentMessages
-                    .Select(m => new AiChatTurn(
-                        m.SenderId == _settings.BotUserId ? "model" : "user",
-                        m.Content!))
+                    .Select(m =>
+                    {
+                        var text = !string.IsNullOrWhiteSpace(m.ReplyContent)
+                            ? $"[Đang trả lời tin nhắn của {m.ReplySenderName ?? "người dùng"}: \"{m.ReplyContent}\"]\n{m.Content}"
+                            : m.Content!;
+                        return new AiChatTurn(
+                            m.SenderId == _settings.BotUserId ? "model" : "user",
+                            text);
+                    })
                     .ToList();
 
                 var fullReply = new StringBuilder();

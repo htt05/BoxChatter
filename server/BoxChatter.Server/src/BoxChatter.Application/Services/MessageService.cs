@@ -182,6 +182,30 @@ namespace BoxChatter.Application.Services
                 MediaOwnershipHelper.ValidateChatMediaAsset(normalizedPublicId, normalizedMediaUrl, currentUserId);
             }
 
+            Guid? validatedReplyToMessageId = null;
+            if (request.ReplyToMessageId.HasValue)
+            {
+                var replyTarget = await _messageRepository.GetByIdAsync(request.ReplyToMessageId.Value, cancellationToken)
+                    ?? throw new AppException("Replied message not found.", 404);
+
+                if (replyTarget.ConversationId != conversationId)
+                {
+                    throw new AppException("Cannot reply to a message from another conversation.", 400);
+                }
+
+                if (replyTarget.MessageType == MessageType.System)
+                {
+                    throw new AppException("System messages cannot be replied to.", 400);
+                }
+
+                if (replyTarget.IsDeleted)
+                {
+                    throw new AppException("Cannot reply to a recalled message.", 400);
+                }
+
+                validatedReplyToMessageId = replyTarget.Id;
+            }
+
             var now = DateTime.UtcNow;
             var message = new Message
             {
@@ -192,6 +216,7 @@ namespace BoxChatter.Application.Services
                 MediaUrl = normalizedMediaUrl,
                 MediaPublicId = normalizedPublicId,
                 MessageType = request.MessageType,
+                ReplyToMessageId = validatedReplyToMessageId,
                 IsDeleted = false,
                 CreatedAt = now
             };
