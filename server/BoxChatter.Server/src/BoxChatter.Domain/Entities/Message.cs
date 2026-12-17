@@ -48,6 +48,11 @@ namespace BoxChatter.Domain.Entities
         public DateTime? DeletedAt { get; set; }
 
         /// <summary>
+        /// Gets or sets the optional identifier of the message this message replies to.
+        /// </summary>
+        public Guid? ReplyToMessageId { get; set; }
+
+        /// <summary>
         /// Gets or sets the navigation property to the parent conversation.
         /// </summary>
         public Conversation Conversation { get; set; } = null!;
@@ -56,5 +61,10 @@ namespace BoxChatter.Domain.Entities
         /// Gets or sets the navigation property to the sender user.
         /// </summary>
         public User Sender { get; set; } = null!;
+
+        /// <summary>
+        /// Gets or sets the optional navigation property to the replied message.
+        /// </summary>
+        public Message? ReplyToMessage { get; set; }
     }
 }

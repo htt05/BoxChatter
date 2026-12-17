@@ -224,10 +224,16 @@ namespace BoxChatter.Infrastructure.Migrations
                     b.Property<int>("MessageType")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("ReplyToMessageId")
+                        .HasColumnType("char(36)");
+
                     b.Property<Guid>("SenderId")
                         .HasColumnType("char(36)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReplyToMessageId")
+                        .HasDatabaseName("IX_Messages_ReplyToMessageId");
 
                     b.HasIndex("SenderId");
 
@@ -659,6 +665,11 @@ namespace BoxChatter.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("BoxChatter.Domain.Entities.Message", "ReplyToMessage")
+                        .WithMany()
+                        .HasForeignKey("ReplyToMessageId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("BoxChatter.Domain.Entities.User", "Sender")
                         .WithMany()
                         .HasForeignKey("SenderId")
@@ -666,6 +677,8 @@ namespace BoxChatter.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Conversation");
+
+                    b.Navigation("ReplyToMessage");
 
                     b.Navigation("Sender");
                 });

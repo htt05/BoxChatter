@@ -269,5 +269,294 @@ namespace BoxChatter.Tests.Services
                     item.RecipientUserIds[0] == recipient.Id)),
                 Times.Once);
         }
+
+        [Fact]
+        public async Task SendMessageAsync_WithValidReplyToMessageId_PersistsAndReturnsReplySummary()
+        {
+            // Arrange
+            await using var db = CreateInMemoryContext();
+            var userA = new User { Id = Guid.NewGuid(), Username = "usera", Email = "a@test.com", FullName = "User A", PasswordHash = "x" };
+            var userB = new User { Id = Guid.NewGuid(), Username = "userb", Email = "b@test.com", FullName = "User B", PasswordHash = "x" };
+            db.Users.AddRange(userA, userB);
+
+            var convId = UuidGenerator.NewUuidV7();
+            var now = DateTime.UtcNow;
+            db.Conversations.Add(new Conversation
+            {
+                Id = convId,
+                Type = ConversationType.Direct,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Participants =
+                {
+                    new ConversationParticipant { ConversationId = convId, UserId = userA.Id, Role = ParticipantRole.Member, JoinedAt = now },
+                    new ConversationParticipant { ConversationId = convId, UserId = userB.Id, Role = ParticipantRole.Member, JoinedAt = now }
+                }
+            });
+
+            var originalId = UuidGenerator.NewUuidV7();
+            db.Messages.Add(new Message
+            {
+                Id = originalId,
+                ConversationId = convId,
+                SenderId = userA.Id,
+                Content = "Tin nhắn gốc",
+                MessageType = MessageType.Text,
+                CreatedAt = now.AddMinutes(-1)
+            });
+            await db.SaveChangesAsync();
+
+            var sut = CreateService(db);
+
+            // Act
+            var result = await sut.SendMessageAsync(userB.Id, convId, new SendMessageRequest
+            {
+                Content = "Tin trả lời",
+                MessageType = MessageType.Text,
+                ReplyToMessageId = originalId
+            });
+
+            // Assert
+            result.ReplyToMessage.Should().NotBeNull();
+            result.ReplyToMessage!.Id.Should().Be(originalId);
+            result.ReplyToMessage.SenderId.Should().Be(userA.Id);
+            result.ReplyToMessage.SenderName.Should().Be("User A");
+            result.ReplyToMessage.Content.Should().Be("Tin nhắn gốc");
+            result.ReplyToMessage.MessageType.Should().Be(MessageType.Text);
+            result.ReplyToMessage.IsDeleted.Should().BeFalse();
+
+            var persisted = await db.Messages.FirstAsync(m => m.Id == result.Id);
+            persisted.ReplyToMessageId.Should().Be(originalId);
+        }
+
+        [Fact]
+        public async Task SendMessageAsync_WhenReplyToMessageDoesNotExist_ThrowsNotFound404()
+        {
+            // Arrange
+            await using var db = CreateInMemoryContext();
+            var userA = new User { Id = Guid.NewGuid(), Username = "usera", Email = "a@test.com", FullName = "User A", PasswordHash = "x" };
+            var userB = new User { Id = Guid.NewGuid(), Username = "userb", Email = "b@test.com", FullName = "User B", PasswordHash = "x" };
+            db.Users.AddRange(userA, userB);
+
+            var convId = UuidGenerator.NewUuidV7();
+            var now = DateTime.UtcNow;
+            db.Conversations.Add(new Conversation
+            {
+                Id = convId,
+                Type = ConversationType.Direct,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Participants =
+                {
+                    new ConversationParticipant { ConversationId = convId, UserId = userA.Id, Role = ParticipantRole.Member, JoinedAt = now },
+                    new ConversationParticipant { ConversationId = convId, UserId = userB.Id, Role = ParticipantRole.Member, JoinedAt = now }
+                }
+            });
+            await db.SaveChangesAsync();
+
+            var sut = CreateService(db);
+
+            // Act
+            var act = () => sut.SendMessageAsync(userA.Id, convId, new SendMessageRequest
+            {
+                Content = "Reply missing",
+                MessageType = MessageType.Text,
+                ReplyToMessageId = UuidGenerator.NewUuidV7()
+            });
+
+            // Assert
+            await act.Should().ThrowAsync<AppException>().Where(ex => ex.StatusCode == 404);
+        }
+
+        [Fact]
+        public async Task SendMessageAsync_WhenReplyToMessageFromAnotherConversation_ThrowsBadRequest400()
+        {
+            // Arrange
+            await using var db = CreateInMemoryContext();
+            var userA = new User { Id = Guid.NewGuid(), Username = "usera", Email = "a@test.com", FullName = "User A", PasswordHash = "x" };
+            var userB = new User { Id = Guid.NewGuid(), Username = "userb", Email = "b@test.com", FullName = "User B", PasswordHash = "x" };
+            db.Users.AddRange(userA, userB);
+
+            var conv1Id = UuidGenerator.NewUuidV7();
+            var conv2Id = UuidGenerator.NewUuidV7();
+            var now = DateTime.UtcNow;
+            db.Conversations.AddRange(
+                new Conversation
+                {
+                    Id = conv1Id,
+                    Type = ConversationType.Direct,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                    Participants =
+                    {
+                        new ConversationParticipant { ConversationId = conv1Id, UserId = userA.Id, Role = ParticipantRole.Member, JoinedAt = now },
+                        new ConversationParticipant { ConversationId = conv1Id, UserId = userB.Id, Role = ParticipantRole.Member, JoinedAt = now }
+                    }
+                },
+                new Conversation
+                {
+                    Id = conv2Id,
+                    Type = ConversationType.Direct,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                    Participants =
+                    {
+                        new ConversationParticipant { ConversationId = conv2Id, UserId = userA.Id, Role = ParticipantRole.Member, JoinedAt = now }
+                    }
+                });
+
+            var otherMessageId = UuidGenerator.NewUuidV7();
+            db.Messages.Add(new Message
+            {
+                Id = otherMessageId,
+                ConversationId = conv2Id,
+                SenderId = userA.Id,
+                Content = "Secret from conv 2",
+                MessageType = MessageType.Text,
+                CreatedAt = now
+            });
+            await db.SaveChangesAsync();
+
+            var sut = CreateService(db);
+
+            // Act
+            var act = () => sut.SendMessageAsync(userB.Id, conv1Id, new SendMessageRequest
+            {
+                Content = "Cross conv reply",
+                MessageType = MessageType.Text,
+                ReplyToMessageId = otherMessageId
+            });
+
+            // Assert
+            await act.Should().ThrowAsync<AppException>().Where(ex => ex.StatusCode == 400);
+        }
+
+        [Fact]
+        public async Task SendMessageAsync_WhenReplyToSystemOrRecalledMessage_ThrowsBadRequest400()
+        {
+            // Arrange
+            await using var db = CreateInMemoryContext();
+            var userA = new User { Id = Guid.NewGuid(), Username = "usera", Email = "a@test.com", FullName = "User A", PasswordHash = "x" };
+            var userB = new User { Id = Guid.NewGuid(), Username = "userb", Email = "b@test.com", FullName = "User B", PasswordHash = "x" };
+            db.Users.AddRange(userA, userB);
+
+            var convId = UuidGenerator.NewUuidV7();
+            var now = DateTime.UtcNow;
+            db.Conversations.Add(new Conversation
+            {
+                Id = convId,
+                Type = ConversationType.Direct,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Participants =
+                {
+                    new ConversationParticipant { ConversationId = convId, UserId = userA.Id, Role = ParticipantRole.Member, JoinedAt = now },
+                    new ConversationParticipant { ConversationId = convId, UserId = userB.Id, Role = ParticipantRole.Member, JoinedAt = now }
+                }
+            });
+
+            var systemMsgId = UuidGenerator.NewUuidV7();
+            var recalledMsgId = UuidGenerator.NewUuidV7();
+            db.Messages.AddRange(
+                new Message
+                {
+                    Id = systemMsgId,
+                    ConversationId = convId,
+                    SenderId = userA.Id,
+                    Content = "Group created",
+                    MessageType = MessageType.System,
+                    CreatedAt = now.AddMinutes(-2)
+                },
+                new Message
+                {
+                    Id = recalledMsgId,
+                    ConversationId = convId,
+                    SenderId = userA.Id,
+                    Content = null,
+                    MessageType = MessageType.Text,
+                    IsDeleted = true,
+                    DeletedAt = now.AddMinutes(-1),
+                    CreatedAt = now.AddMinutes(-2)
+                });
+            await db.SaveChangesAsync();
+
+            var sut = CreateService(db);
+
+            // Act
+            var replySystem = () => sut.SendMessageAsync(userB.Id, convId, new SendMessageRequest
+            {
+                Content = "Reply system",
+                MessageType = MessageType.Text,
+                ReplyToMessageId = systemMsgId
+            });
+            var replyRecalled = () => sut.SendMessageAsync(userB.Id, convId, new SendMessageRequest
+            {
+                Content = "Reply recalled",
+                MessageType = MessageType.Text,
+                ReplyToMessageId = recalledMsgId
+            });
+
+            // Assert
+            await replySystem.Should().ThrowAsync<AppException>().Where(ex => ex.StatusCode == 400);
+            await replyRecalled.Should().ThrowAsync<AppException>().Where(ex => ex.StatusCode == 400);
+        }
+
+        [Fact]
+        public async Task DeleteMessageAsync_WhenOriginalMessageIsRepliedTo_GetMessagesProjectsMaskedReply()
+        {
+            // Arrange
+            await using var db = CreateInMemoryContext();
+            var userA = new User { Id = Guid.NewGuid(), Username = "usera", Email = "a@test.com", FullName = "User A", PasswordHash = "x" };
+            var userB = new User { Id = Guid.NewGuid(), Username = "userb", Email = "b@test.com", FullName = "User B", PasswordHash = "x" };
+            db.Users.AddRange(userA, userB);
+
+            var convId = UuidGenerator.NewUuidV7();
+            var now = DateTime.UtcNow;
+            db.Conversations.Add(new Conversation
+            {
+                Id = convId,
+                Type = ConversationType.Direct,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Participants =
+                {
+                    new ConversationParticipant { ConversationId = convId, UserId = userA.Id, Role = ParticipantRole.Member, JoinedAt = now },
+                    new ConversationParticipant { ConversationId = convId, UserId = userB.Id, Role = ParticipantRole.Member, JoinedAt = now }
+                }
+            });
+
+            var originalId = UuidGenerator.NewUuidV7();
+            db.Messages.Add(new Message
+            {
+                Id = originalId,
+                ConversationId = convId,
+                SenderId = userA.Id,
+                Content = "Sensitive image caption",
+                MediaUrl = "https://cdn.example.com/chat/secret.png",
+                MessageType = MessageType.Image,
+                CreatedAt = now.AddMinutes(-2)
+            });
+            await db.SaveChangesAsync();
+
+            var sut = CreateService(db);
+            var reply = await sut.SendMessageAsync(userB.Id, convId, new SendMessageRequest
+            {
+                Content = "Nice photo",
+                MessageType = MessageType.Text,
+                ReplyToMessageId = originalId
+            });
+
+            // Act
+            await sut.DeleteMessageAsync(userA.Id, originalId);
+            var history = await sut.GetMessagesAsync(userB.Id, convId, null, 25);
+
+            // Assert
+            var loadedReply = history.Items.Single(m => m.Id == reply.Id);
+            loadedReply.ReplyToMessage.Should().NotBeNull();
+            loadedReply.ReplyToMessage!.Id.Should().Be(originalId);
+            loadedReply.ReplyToMessage.IsDeleted.Should().BeTrue();
+            loadedReply.ReplyToMessage.Content.Should().BeNull();
+            loadedReply.ReplyToMessage.MediaUrl.Should().BeNull();
+        }
     }
 }

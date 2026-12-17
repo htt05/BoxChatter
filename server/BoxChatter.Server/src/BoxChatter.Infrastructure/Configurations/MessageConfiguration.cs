@@ -55,9 +55,17 @@ namespace BoxChatter.Infrastructure.Configurations
                 .HasForeignKey(m => m.SenderId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            builder.HasOne(m => m.ReplyToMessage)
+                .WithMany()
+                .HasForeignKey(m => m.ReplyToMessageId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             builder.HasIndex(m => new { m.ConversationId, m.CreatedAt, m.Id })
                 .IsDescending(false, true, true)
                 .HasDatabaseName("IX_Messages_ConversationId_CreatedAt_Id");
+
+            builder.HasIndex(m => m.ReplyToMessageId)
+                .HasDatabaseName("IX_Messages_ReplyToMessageId");
 
             builder.HasQueryFilter(m => !m.Sender.IsDeleted);
         }

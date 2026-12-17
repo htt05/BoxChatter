@@ -26,5 +26,10 @@ namespace BoxChatter.Application.Models.Requests
         /// Gets or sets the message content type (<see cref="MessageType.Text"/>, <see cref="MessageType.Image"/>, or <see cref="MessageType.File"/>).
         /// </summary>
         public MessageType MessageType { get; set; } = MessageType.Text;
+
+        /// <summary>
+        /// Gets or sets the optional identifier of the message being replied to.
+        /// </summary>
+        public Guid? ReplyToMessageId { get; set; }
     }
 }

@@ -51,5 +51,10 @@ namespace BoxChatter.Application.Models.Responses
         /// Gets or sets the UTC timestamp when the message was created.
         /// </summary>
         public DateTime CreatedAt { get; set; }
+
+        /// <summary>
+        /// Gets or sets the summary of the message this message replies to, if any.
+        /// </summary>
+        public ReplyMessageSummaryResponse? ReplyToMessage { get; set; }
     }
 }

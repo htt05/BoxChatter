@@ -6,6 +6,7 @@ import { unsubscribeWebPush } from '@/features/notifications/utils/browserNotifi
 import { stopSignalR } from '@/hooks/useSignalR';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
+import { useFeedStore } from '@/stores/useFeedStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import type { ChangePasswordRequest, LoginRequest, RegisterRequest } from '@/types/auth';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
@@ -67,6 +68,7 @@ export function useLogout() {
     },
     onSettled: () => {
       useChatStore.getState().resetChatState();
+      useFeedStore.getState().setSavedScrollY(0);
       useNotificationStore.getState().resetNotificationSessionState();
       if (typeof document !== 'undefined') {
         document.title = 'BOXCHATTER';
@@ -88,6 +90,7 @@ export function useChangePassword(onSuccessCallback?: () => void) {
       await unsubscribeWebPush();
       await stopSignalR();
       useChatStore.getState().resetChatState();
+      useFeedStore.getState().setSavedScrollY(0);
       useNotificationStore.getState().resetNotificationSessionState();
       if (typeof document !== 'undefined') {
         document.title = 'BOXCHATTER';
