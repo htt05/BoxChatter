@@ -35,6 +35,29 @@ function processQueue(error: unknown, token: string | null = null): void {
   failedQueue = [];
 }
 
+export async function refreshAccessToken(): Promise<string> {
+  if (isRefreshing) {
+    return new Promise<string>((resolve, reject) => {
+      failedQueue.push({ resolve, reject });
+    });
+  }
+
+  isRefreshing = true;
+  try {
+    const { data } = await axiosClient.post<AuthResponse>('/api/auth/refresh-token', {
+      refreshToken: getStoredRefreshToken(),
+    });
+    useAuthStore.getState().setAuth(data.accessToken, data.user, data.refreshToken);
+    processQueue(null, data.accessToken);
+    return data.accessToken;
+  } catch (refreshError) {
+    processQueue(refreshError, null);
+    throw refreshError;
+  } finally {
+    isRefreshing = false;
+  }
+}
+
 axiosClient.interceptors.request.use(
   (config) => {
     const requestUrl = config.url ?? '';
@@ -69,33 +92,16 @@ axiosClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    if (isRefreshing) {
-      return new Promise<string>((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      }).then((newToken) => {
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newToken}`;
-        }
-        return axiosClient(originalRequest);
-      });
-    }
-
     originalRequest._retry = true;
-    isRefreshing = true;
 
     try {
-      const { data } = await axiosClient.post<AuthResponse>('/api/auth/refresh-token', {
-        refreshToken: getStoredRefreshToken(),
-      });
-      useAuthStore.getState().setAuth(data.accessToken, data.user, data.refreshToken);
-      processQueue(null, data.accessToken);
+      const newToken = await refreshAccessToken();
 
       if (originalRequest.headers) {
-        originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
       }
       return axiosClient(originalRequest);
     } catch (refreshError) {
-      processQueue(refreshError, null);
       useAuthStore.getState().clearAuth();
 
       if (
@@ -107,8 +113,6 @@ axiosClient.interceptors.response.use(
       }
 
       return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
     }
   },
 );

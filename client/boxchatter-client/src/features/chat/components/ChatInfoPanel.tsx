@@ -124,7 +124,7 @@ export function ChatInfoPanel({
             </Text>
           </Accordion.Control>
           <Accordion.Panel>
-            <Group gap="sm">
+            <Group gap="sm" wrap="wrap">
               {CHAT_THEME_COLORS.map((swatch) => {
                 const selected = activeTheme === swatch.hex;
                 return (

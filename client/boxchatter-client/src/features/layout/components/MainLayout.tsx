@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AppShell, Box, Drawer } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Outlet, useLocation } from 'react-router-dom';
@@ -31,6 +32,13 @@ export function MainLayout() {
     useDisclosure(false);
   const [changePasswordOpened, { open: openChangePassword, close: closeChangePassword }] =
     useDisclosure(false);
+
+  useEffect(() => {
+    // Non-feed routes should start at top while '/' restores its saved feed scroll position.
+    if (location.pathname !== '/') {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  }, [location.pathname]);
 
   return (
     <AppShell

@@ -73,6 +73,16 @@ export interface AiStreamingState {
   error?: string | null;
 }
 
+export interface ReplyMessageSummary {
+  id: string;
+  senderId: string;
+  senderName: string;
+  content?: string | null;
+  mediaUrl?: string | null;
+  messageType: MessageType;
+  isDeleted: boolean;
+}
+
 export interface MessageItem {
   id: string;
   conversationId: string;
@@ -83,6 +93,7 @@ export interface MessageItem {
   isDeleted: boolean;
   deletedAt?: string | null;
   createdAt: string;
+  replyToMessage?: ReplyMessageSummary | null;
 }
 
 export interface CreateGroupConversationRequest {
@@ -103,4 +114,5 @@ export interface SendMessageRequest {
   mediaUrl?: string | null;
   mediaPublicId?: string | null;
   messageType: Exclude<MessageType, 'System'>;
+  replyToMessageId?: string | null;
 }

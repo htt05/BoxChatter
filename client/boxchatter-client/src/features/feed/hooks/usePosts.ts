@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { AxiosError } from 'axios';
 import {
   type InfiniteData,
@@ -60,6 +60,40 @@ export function useFeedPosts() {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.nextCursor ?? null) : undefined),
   });
+}
+
+export function useRefreshFeedPosts() {
+  const queryClient = useQueryClient();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const isRefreshingRef = useRef(false);
+
+  const refreshFeed = useCallback(async () => {
+    if (isRefreshingRef.current) {
+      return;
+    }
+
+    isRefreshingRef.current = true;
+    setIsRefreshing(true);
+    try {
+      await queryClient.cancelQueries({ queryKey: postQueryKeys.feed });
+      const firstPage = await postApi.getFeed(null, 10);
+      queryClient.setQueryData<PostInfiniteData>(postQueryKeys.feed, {
+        pages: [firstPage],
+        pageParams: [null],
+      });
+    } catch (error) {
+      notifications.show({
+        title: 'Không thể tải lại bảng tin',
+        message: extractApiErrorMessage(error, 'Vui lòng kiểm tra kết nối mạng và thử lại.'),
+        color: 'red',
+      });
+    } finally {
+      isRefreshingRef.current = false;
+      setIsRefreshing(false);
+    }
+  }, [queryClient]);
+
+  return { refreshFeed, isRefreshing };
 }
 
 export function useUserPosts(userId: string, enabled = true) {

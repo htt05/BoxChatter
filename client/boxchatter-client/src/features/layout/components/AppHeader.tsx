@@ -35,6 +35,7 @@ import classes from '@/features/layout/components/MainLayout.module.css';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
+import { useFeedStore } from '@/stores/useFeedStore';
 
 interface AppHeaderProps {
   mobileNavOpened: boolean;
@@ -62,7 +63,16 @@ export function AppHeader({
   const { data: conversations = [] } = useConversations();
   const openWindow = useChatStore((state) => state.openWindow);
   const setActiveConversation = useChatStore((state) => state.setActiveConversation);
+  const requestFeedRefresh = useFeedStore((state) => state.requestFeedRefresh);
   const totalUnreadCount = conversations.reduce((sum, conv) => sum + conv.unreadCount, 0);
+
+  const handleLogoClick = () => {
+    requestFeedRefresh();
+    if (location.pathname !== '/') {
+      navigate('/');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <AppShell.Header px={{ base: 'xs', sm: 'md' }}>
@@ -80,7 +90,11 @@ export function AppHeader({
             style={{ flexShrink: 0 }}
             aria-label="Mở menu điều hướng"
           />
-          <UnstyledButton onClick={() => navigate('/')} style={{ flexShrink: 0 }}>
+          <UnstyledButton
+            onClick={handleLogoClick}
+            style={{ flexShrink: 0 }}
+            aria-label="BoxChatter - Tải lại bảng tin"
+          >
             <BrandLogo size={isMobile ? 'sm' : 'md'} />
           </UnstyledButton>
 

@@ -8,6 +8,7 @@ import {
 import { notifications as mantineNotifications } from '@mantine/notifications';
 import { type InfiniteData, type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { refreshAccessToken } from '@/api/axiosClient';
 import { notificationApi } from '@/api/notificationApi';
 import { friendQueryKeys } from '@/features/friends/hooks/useFriends';
 import { NotificationToastContent } from '@/features/notifications/components/NotificationToastContent';
@@ -66,14 +67,16 @@ export async function invokeJoinConversation(conversationId: string): Promise<vo
   }
 }
 
-export async function invokeSendTyping(conversationId: string, isTyping: boolean): Promise<void> {
+export async function invokeSendTyping(conversationId: string, isTyping: boolean): Promise<boolean> {
   if (sharedConnection?.state === HubConnectionState.Connected) {
     try {
       await sharedConnection.invoke('SendTyping', conversationId, isTyping);
+      return true;
     } catch {
-      // Ignore transient typing failures
+      return false;
     }
   }
+  return false;
 }
 
 export async function invokeMarkAsRead(conversationId: string, messageId: string): Promise<boolean> {
@@ -88,14 +91,73 @@ export async function invokeMarkAsRead(conversationId: string, messageId: string
   return false;
 }
 
+export function markMessageDeletedInCache(
+  queryClient: QueryClient,
+  conversationId: string,
+  messageId: string,
+): void {
+  queryClient.setQueryData<InfiniteData<CursorPagedResponse<MessageItem>>>(
+    ['messages', conversationId],
+    (oldData) => {
+      if (!oldData) {
+        return oldData;
+      }
+      return {
+        ...oldData,
+        pages: oldData.pages.map((page) => ({
+          ...page,
+          items: page.items.map((item) => {
+            const isTarget = item.id === messageId;
+            const hasRepliedTarget = item.replyToMessage?.id === messageId;
+            if (!isTarget && !hasRepliedTarget) {
+              return item;
+            }
+            return {
+              ...item,
+              ...(isTarget ? { isDeleted: true, content: null, mediaUrl: null } : {}),
+              ...(hasRepliedTarget && item.replyToMessage
+                ? {
+                    replyToMessage: {
+                      ...item.replyToMessage,
+                      isDeleted: true,
+                      content: null,
+                      mediaUrl: null,
+                    },
+                  }
+                : {}),
+            };
+          }),
+        })),
+      };
+    },
+  );
+
+  queryClient.setQueryData<ConversationItem[]>(['conversations'], (old) =>
+    old?.map((conv) =>
+      conv.id === conversationId && conv.lastMessage?.id === messageId
+        ? {
+            ...conv,
+            lastMessage: {
+              ...conv.lastMessage,
+              isDeleted: true,
+              content: null,
+            },
+          }
+        : conv,
+    ),
+  );
+}
+
 export function appendMessageToCache(
   queryClient: ReturnType<typeof useQueryClient>,
   message: MessageItem,
 ): void {
+  let missingCache = false;
   queryClient.setQueryData<InfiniteData<CursorPagedResponse<MessageItem>>>(
     ['messages', message.conversationId],
     (oldData) => {
       if (!oldData || oldData.pages.length === 0) {
+        missingCache = true;
         return oldData;
       }
 
@@ -107,6 +169,32 @@ export function appendMessageToCache(
       }
 
       const [firstPage, ...restPages] = oldData.pages;
+
+      if (!message.id.startsWith('optimistic-')) {
+        let matchIndex = -1;
+        for (let i = firstPage.items.length - 1; i >= 0; i -= 1) {
+          const item = firstPage.items[i];
+          if (
+            item.id.startsWith('optimistic-') &&
+            item.sender.id === message.sender.id &&
+            item.messageType === message.messageType &&
+            (item.content ?? null) === (message.content ?? null) &&
+            (item.mediaUrl ?? null) === (message.mediaUrl ?? null)
+          ) {
+            matchIndex = i;
+            break;
+          }
+        }
+
+        if (matchIndex !== -1) {
+          const nextItems = firstPage.items.map((item, idx) => (idx === matchIndex ? message : item));
+          return {
+            ...oldData,
+            pages: [{ ...firstPage, items: nextItems }, ...restPages],
+          };
+        }
+      }
+
       return {
         ...oldData,
         pages: [
@@ -119,6 +207,10 @@ export function appendMessageToCache(
       };
     },
   );
+
+  if (missingCache) {
+    void queryClient.invalidateQueries({ queryKey: ['messages', message.conversationId] });
+  }
 }
 
 export function upsertConversationInCache(
@@ -493,40 +585,7 @@ export function useSignalR(): void {
     );
 
     connection.on('MessageDeleted', (conversationId: string, messageId: string) => {
-      queryClient.setQueryData<InfiniteData<CursorPagedResponse<MessageItem>>>(
-        ['messages', conversationId],
-        (oldData) => {
-          if (!oldData) {
-            return oldData;
-          }
-          return {
-            ...oldData,
-            pages: oldData.pages.map((page) => ({
-              ...page,
-              items: page.items.map((item) =>
-                item.id === messageId
-                  ? { ...item, isDeleted: true, content: null, mediaUrl: null }
-                  : item,
-              ),
-            })),
-          };
-        },
-      );
-
-      queryClient.setQueryData<ConversationItem[]>(['conversations'], (old) =>
-        old?.map((conv) =>
-          conv.id === conversationId && conv.lastMessage?.id === messageId
-            ? {
-                ...conv,
-                lastMessage: {
-                  ...conv.lastMessage,
-                  isDeleted: true,
-                  content: null,
-                },
-              }
-            : conv,
-        ),
-      );
+      markMessageDeletedInCache(queryClient, conversationId, messageId);
     });
 
     connection.on(
@@ -611,12 +670,91 @@ export function useSignalR(): void {
       }
     });
 
-    connection.onreconnected(() => {
+    let isDisposed = false;
+    let started = false;
+    let hasConnectedOnce = false;
+    let retryAttempt = 0;
+    let retryTimer: number | null = null;
+    let isStarting = false;
+    const retryDelaysMs = [2000, 5000, 10000, 20000, 30000];
+
+    const joinOpenConversations = () => {
+      const chatState = useChatStore.getState();
+      const ids = new Set<string>(chatState.openWindows);
+      if (chatState.activeConversationId) {
+        ids.add(chatState.activeConversationId);
+      }
+      for (const convId of ids) {
+        void invokeJoinConversation(convId);
+      }
+    };
+
+    const handleConnectedState = (shouldInvalidate: boolean) => {
       useChatStore.getState().setSignalRConnected(true);
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      void queryClient.invalidateQueries({ queryKey: friendQueryKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ['messages'] });
-      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all });
+      retryAttempt = 0;
+      joinOpenConversations();
+      if (shouldInvalidate) {
+        void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        void queryClient.invalidateQueries({ queryKey: friendQueryKeys.all });
+        void queryClient.invalidateQueries({ queryKey: ['messages'] });
+        void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all });
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (isDisposed || retryTimer !== null || !useAuthStore.getState().user?.id) {
+        return;
+      }
+      const delay = retryDelaysMs[Math.min(retryAttempt, retryDelaysMs.length - 1)];
+      retryAttempt += 1;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null;
+        void startConnection();
+      }, delay);
+    };
+
+    const startConnection = async () => {
+      if (
+        isDisposed ||
+        isStarting ||
+        connection.state !== HubConnectionState.Disconnected ||
+        !useAuthStore.getState().user?.id
+      ) {
+        return;
+      }
+
+      isStarting = true;
+      started = true;
+      try {
+        if (!useAuthStore.getState().accessToken) {
+          await refreshAccessToken().catch(() => null);
+        }
+        await connection.start();
+        if (!isDisposed) {
+          const isReconnect = hasConnectedOnce;
+          hasConnectedOnce = true;
+          handleConnectedState(isReconnect);
+        }
+      } catch {
+        // Refresh access token in case SignalR failed negotiation with an expired JWT.
+        try {
+          await refreshAccessToken();
+        } catch {
+          // Ignore refresh failures; retry backoff will handle transient network errors.
+        }
+        if (!isDisposed) {
+          useChatStore.getState().setSignalRConnected(false);
+          scheduleReconnect();
+        }
+      } finally {
+        isStarting = false;
+      }
+    };
+
+    connection.onreconnected(() => {
+      if (!isDisposed) {
+        handleConnectedState(true);
+      }
     });
 
     connection.onreconnecting(() => {
@@ -625,32 +763,42 @@ export function useSignalR(): void {
 
     connection.onclose(() => {
       useChatStore.getState().setSignalRConnected(false);
+      scheduleReconnect();
     });
 
-    let isDisposed = false;
-    let started = false;
-    const startTimer = window.setTimeout(() => {
-      if (isDisposed) {
+    const handleResumeConnection = () => {
+      if (
+        isDisposed ||
+        (typeof document !== 'undefined' && document.visibilityState !== 'visible')
+      ) {
         return;
       }
-      started = true;
-      void connection
-        .start()
-        .then(() => {
-          if (!isDisposed) {
-            useChatStore.getState().setSignalRConnected(true);
-          }
-        })
-        .catch(() => {
-          if (!isDisposed) {
-            useChatStore.getState().setSignalRConnected(false);
-          }
-        });
+      if (connection.state === HubConnectionState.Disconnected) {
+        if (retryTimer !== null) {
+          window.clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+        retryAttempt = 0;
+        void startConnection();
+      }
+    };
+
+    window.addEventListener('online', handleResumeConnection);
+    document.addEventListener('visibilitychange', handleResumeConnection);
+
+    const startTimer = window.setTimeout(() => {
+      void startConnection();
     }, 50);
 
     return () => {
       isDisposed = true;
       window.clearTimeout(startTimer);
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      window.removeEventListener('online', handleResumeConnection);
+      document.removeEventListener('visibilitychange', handleResumeConnection);
       for (const timer of typingTimeouts.values()) {
         window.clearTimeout(timer);
       }
