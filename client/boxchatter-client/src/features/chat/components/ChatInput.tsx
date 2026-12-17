@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { ActionIcon, Box, Group, Image, Paper, Text, Textarea, Tooltip } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { FileText, Lock, Paperclip, Reply, SendHorizontal, ShieldAlert, X } from 'lucide-react';
 import { mediaApi } from '@/api/mediaApi';
@@ -48,6 +49,8 @@ export function ChatInput({
   onSend,
 }: ChatInputProps) {
   const isMobile = useIsMobile();
+  const isTouchPointer = Boolean(useMediaQuery('(pointer: coarse)'));
+  const shouldInsertNewlineOnEnter = isMobile || isTouchPointer;
   const [text, setText] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
@@ -62,6 +65,9 @@ export function ChatInput({
   const hasActiveTextRef = useRef(false);
   const prevReplyingIdRef = useRef<string | null>(null);
   const isSubmittingRef = useRef(false);
+  const isComposingRef = useRef(false);
+  const suppressCompositionEndRef = useRef(false);
+  const submitEpochRef = useRef(0);
 
   const refocusTextarea = () => {
     const el = textareaRef.current;
@@ -220,17 +226,27 @@ export function ChatInput({
   };
 
   const handleSubmit = async () => {
-    const trimmed = text.trim();
-    if ((!trimmed && !attachment) || isSending || isUploading || disabled || isSubmittingRef.current) {
+    const currentText = textareaRef.current?.value ?? text;
+    const trimmed = currentText.trim();
+    if ((!trimmed && !attachment) || isUploading || disabled) {
+      return;
+    }
+
+    if (isAiConversation && (isSending || isAiStreaming || isSubmittingRef.current)) {
       return;
     }
 
     // Keep focus on the textarea synchronously within the tap/click gesture so mobile soft keyboards stay open.
     refocusTextarea();
-    isSubmittingRef.current = true;
+    if (isAiConversation) {
+      isSubmittingRef.current = true;
+    }
+    suppressCompositionEndRef.current = isComposingRef.current;
+    isComposingRef.current = false;
+    const submitEpoch = ++submitEpochRef.current;
     stopTyping();
 
-    const draftText = text;
+    const draftText = currentText;
     const draftAttachment = attachment;
     const draftReply = replyingTo;
     const replyToMessageId = draftReply?.id ?? null;
@@ -251,6 +267,9 @@ export function ChatInput({
           ...(replyToMessageId ? { replyToMessageId } : {}),
         };
 
+    if (textareaRef.current) {
+      textareaRef.current.value = '';
+    }
     setText('');
     setAttachment(null);
     onCancelReply?.();
@@ -259,8 +278,8 @@ export function ChatInput({
     try {
       await onSend(payload);
     } catch {
-      // Restore unsent draft only if the user has not already started typing the next message.
-      if (!textareaRef.current?.value) {
+      // Restore unsent draft only if no newer message was submitted and input is still empty.
+      if (submitEpochRef.current === submitEpoch && !textareaRef.current?.value) {
         setText(draftText);
         setAttachment(draftAttachment);
         if (draftReply) {
@@ -269,7 +288,9 @@ export function ChatInput({
       }
       // Error feedback and cache invalidation are handled by useSendMessage.
     } finally {
-      isSubmittingRef.current = false;
+      if (isAiConversation) {
+        isSubmittingRef.current = false;
+      }
     }
   };
 
@@ -284,9 +305,9 @@ export function ChatInput({
       return;
     }
 
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter' && !event.shiftKey && !shouldInsertNewlineOnEnter) {
       event.preventDefault();
-      if (!disabled && !isAiStreaming && !isSending && !isSubmittingRef.current) {
+      if (!disabled && (!isAiConversation || (!isAiStreaming && !isSending && !isSubmittingRef.current))) {
         void handleSubmit();
       }
     }
@@ -421,6 +442,7 @@ export function ChatInput({
           minRows={1}
           maxRows={4}
           maxLength={isAiConversation ? 2000 : 5000}
+          enterKeyHint={shouldInsertNewlineOnEnter ? 'enter' : 'send'}
           radius="xl"
           placeholder={
             disabled && blockedMessage
@@ -437,6 +459,21 @@ export function ChatInput({
           onClick={syncSelection}
           onKeyUp={syncSelection}
           onBlur={syncSelection}
+          onCompositionStart={() => {
+            isComposingRef.current = true;
+            suppressCompositionEndRef.current = false;
+          }}
+          onCompositionEnd={(event) => {
+            isComposingRef.current = false;
+            if (suppressCompositionEndRef.current) {
+              suppressCompositionEndRef.current = false;
+              event.currentTarget.value = '';
+              setText('');
+              stopTyping();
+              return;
+            }
+            handleTextChange(event.currentTarget.value);
+          }}
           onChange={(event) => handleTextChange(event.currentTarget.value)}
           onKeyDown={handleKeyDown}
         />
@@ -447,8 +484,13 @@ export function ChatInput({
           size={isMobile ? 40 : 'lg'}
           radius="xl"
           style={{ backgroundColor: 'var(--chat-theme, var(--mantine-color-blue-filled))' }}
-          disabled={disabled || isAiStreaming || isUploading || (!text.trim() && !attachment)}
-          loading={isSending || isAiStreaming}
+          disabled={
+            disabled ||
+            isUploading ||
+            (isAiConversation && (isAiStreaming || isSending)) ||
+            (!text.trim() && !attachment)
+          }
+          loading={isAiConversation && (isSending || isAiStreaming)}
           onMouseDown={(event) => event.preventDefault()}
           onPointerDown={(event) => {
             if (event.pointerType !== 'touch') {
