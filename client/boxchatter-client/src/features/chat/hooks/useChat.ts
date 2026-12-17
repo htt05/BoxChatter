@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
 import { chatApi } from '@/api/chatApi';
 import { dismissConversationNotice } from '@/features/notifications/hooks/useMessageNotifier';
@@ -14,9 +14,12 @@ import { useChatStore } from '@/stores/useChatStore';
 import type {
   ConversationItem,
   CreateGroupConversationRequest,
+  MessageItem,
+  ReplyMessageSummary,
   SendMessageRequest,
   UpdateGroupConversationRequest,
 } from '@/types/chat';
+import type { CursorPagedResponse } from '@/types/post';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 
 export const chatQueryKeys = {
@@ -26,7 +29,20 @@ export const chatQueryKeys = {
 };
 
 const inFlightDirectChats = new Map<string, Promise<ConversationItem>>();
+const conversationSendQueues = new Map<string, Promise<unknown>>();
 let inFlightAiBotChat: Promise<ConversationItem> | null = null;
+
+function enqueueConversationSend<T>(conversationId: string, task: () => Promise<T>): Promise<T> {
+  const previous = conversationSendQueues.get(conversationId) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(task);
+  conversationSendQueues.set(conversationId, next);
+  void next.finally(() => {
+    if (conversationSendQueues.get(conversationId) === next) {
+      conversationSendQueues.delete(conversationId);
+    }
+  });
+  return next;
+}
 
 function findCachedDirectConversation(
   conversations: ConversationItem[] | undefined,
@@ -182,9 +198,125 @@ export function useSendMessage(conversationId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: SendMessageRequest) => chatApi.sendMessage(conversationId, payload),
-    onSuccess: (message) => {
-      appendMessageToCache(queryClient, message);
+    mutationFn: (payload: SendMessageRequest) =>
+      enqueueConversationSend(conversationId, () => chatApi.sendMessage(conversationId, payload)),
+    onMutate: (payload) => {
+      const currentUser = useAuthStore.getState().user;
+      if (!currentUser) {
+        return undefined;
+      }
+
+      const tempId = `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const nowIso = new Date().toISOString();
+
+      let replyToMessage: ReplyMessageSummary | null = null;
+      if (payload.replyToMessageId) {
+        const existingMessages = queryClient.getQueryData<InfiniteData<CursorPagedResponse<MessageItem>>>(
+          chatQueryKeys.messages(conversationId),
+        );
+        const replyTarget = existingMessages?.pages
+          .flatMap((page) => page.items)
+          .find((item) => item.id === payload.replyToMessageId);
+        if (replyTarget) {
+          replyToMessage = {
+            id: replyTarget.id,
+            senderId: replyTarget.sender.id,
+            senderName: replyTarget.sender.fullName,
+            content: replyTarget.isDeleted ? null : replyTarget.content,
+            mediaUrl: replyTarget.isDeleted ? null : replyTarget.mediaUrl,
+            messageType: replyTarget.messageType,
+            isDeleted: replyTarget.isDeleted,
+          };
+        }
+      }
+
+      const optimisticMessage: MessageItem = {
+        id: tempId,
+        conversationId,
+        sender: {
+          id: currentUser.id,
+          username: currentUser.username,
+          fullName: currentUser.fullName,
+          avatarUrl: currentUser.avatarUrl,
+        },
+        content: payload.content ?? null,
+        mediaUrl: payload.mediaUrl ?? null,
+        messageType: payload.messageType,
+        isDeleted: false,
+        deletedAt: null,
+        createdAt: nowIso,
+        replyToMessage,
+      };
+
+      appendMessageToCache(queryClient, optimisticMessage);
+      queryClient.setQueryData<ConversationItem[]>(chatQueryKeys.conversations, (old) => {
+        if (!old) {
+          return old;
+        }
+        const updated = old.map((conv) =>
+          conv.id === conversationId
+            ? {
+                ...conv,
+                updatedAt: nowIso,
+                unreadCount: 0,
+                lastMessage: {
+                  id: tempId,
+                  senderId: currentUser.id,
+                  senderName: currentUser.fullName,
+                  content: optimisticMessage.content,
+                  messageType: optimisticMessage.messageType,
+                  isDeleted: false,
+                  createdAt: nowIso,
+                },
+              }
+            : conv,
+        );
+        return [...updated].sort(
+          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        );
+      });
+
+      return { tempId };
+    },
+    onSuccess: (message, _variables, context) => {
+      const tempId = context?.tempId;
+      let handledByReplacement = false;
+
+      if (tempId) {
+        queryClient.setQueryData<InfiniteData<CursorPagedResponse<MessageItem>>>(
+          chatQueryKeys.messages(conversationId),
+          (oldData) => {
+            if (!oldData) {
+              return oldData;
+            }
+            const realExists = oldData.pages.some((page) =>
+              page.items.some((item) => item.id === message.id),
+            );
+            const hasTemp = oldData.pages.some((page) =>
+              page.items.some((item) => item.id === tempId),
+            );
+            if (!realExists && !hasTemp) {
+              return oldData;
+            }
+
+            handledByReplacement = true;
+            return {
+              ...oldData,
+              pages: oldData.pages.map((page) => ({
+                ...page,
+                items: realExists
+                  ? page.items.filter((item) => item.id !== tempId)
+                  : page.items.map((item) => (item.id === tempId ? message : item)),
+              })),
+            };
+          },
+        );
+      }
+
+      if (!handledByReplacement) {
+        appendMessageToCache(queryClient, message);
+      }
+
       queryClient.setQueryData<ConversationItem[]>(chatQueryKeys.conversations, (old) => {
         if (!old) {
           return old;
@@ -212,7 +344,25 @@ export function useSendMessage(conversationId: string) {
         );
       });
     },
-    onError: (error) => {
+    onError: (error, _variables, context) => {
+      if (context?.tempId) {
+        queryClient.setQueryData<InfiniteData<CursorPagedResponse<MessageItem>>>(
+          chatQueryKeys.messages(conversationId),
+          (oldData) => {
+            if (!oldData) {
+              return oldData;
+            }
+            return {
+              ...oldData,
+              pages: oldData.pages.map((page) => ({
+                ...page,
+                items: page.items.filter((item) => item.id !== context.tempId),
+              })),
+            };
+          },
+        );
+      }
+
       notifications.show({
         title: 'Gửi tin nhắn thất bại',
         message: extractApiErrorMessage(error, 'Không thể gửi tin nhắn này.'),
