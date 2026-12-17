@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Box, Button, Center, Group, Loader, Stack, Text } from '@mantine/core';
 import { useIntersection } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
 import { ArrowDown, Sparkles } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
@@ -20,6 +21,7 @@ interface MessageListProps {
   hasNextPage: boolean;
   onFetchNextPage: () => void;
   onRecallMessage: (messageId: string) => void;
+  onReplyMessage: (message: MessageItem) => void;
   recallingMessageId?: string | null;
   onMarkAsRead: (messageId: string) => void;
 }
@@ -34,18 +36,30 @@ export function MessageList({
   hasNextPage,
   onFetchNextPage,
   onRecallMessage,
+  onReplyMessage,
   recallingMessageId,
   onMarkAsRead,
 }: MessageListProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
   const prevScrollHeightRef = useRef<number | null>(null);
+  const prevTopMsgIdRef = useRef<string | null>(null);
   const prevBottomMsgIdRef = useRef<string | null>(null);
   const initialScrolledRef = useRef(false);
   const isNearBottomRef = useRef(true);
+  const isAutoScrollingRef = useRef(false);
+  const autoScrollTimerRef = useRef<number | null>(null);
   const lastMarkedMsgIdRef = useRef<string | null>(null);
+  const prevViewportHeightRef = useRef<number>(0);
+  const lastKnownClientHeightRef = useRef<number>(0);
+  const highlightTimerRef = useRef<number | null>(null);
+  const orderedMessagesRef = useRef<MessageItem[]>([]);
 
   const [isAtBottom, setIsAtBottom] = useState(true);
+  const [hasPendingNewMessage, setHasPendingNewMessage] = useState(false);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const [lightboxImage, setLightboxImage] = useState<{ url: string; title?: string } | null>(null);
   const aiStream = useChatStore((state) => state.aiStreams[conversation.id]);
   const botParticipant = useMemo(
@@ -56,6 +70,11 @@ export function MessageList({
   const setViewportNode = useCallback((node: HTMLDivElement | null) => {
     viewportRef.current = node;
     setViewportEl(node);
+  }, []);
+
+  const setContentNode = useCallback((node: HTMLDivElement | null) => {
+    contentRef.current = node;
+    setContentEl(node);
   }, []);
 
   const { ref: topSentinelRef, entry: topEntry } = useIntersection({
@@ -82,20 +101,80 @@ export function MessageList({
   }, [conversation.participants, currentUserId]);
 
   const typingNames = useMemo(() => {
-    return typingUserIds
-      .map((id) => conversation.participants.find((p) => p.userId === id)?.fullName)
-      .filter((name): name is string => Boolean(name));
+    return typingUserIds.map((id) => {
+      const normalizedId = id.toLowerCase();
+      return (
+        conversation.participants.find((p) => p.userId.toLowerCase() === normalizedId)?.fullName ??
+        'Ai đó'
+      );
+    });
   }, [conversation.participants, typingUserIds]);
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    const el = viewportRef.current;
-    if (!el) {
+  const handleJumpToMessage = useCallback((targetMessageId: string) => {
+    const viewport = viewportRef.current;
+    const escapedId =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(targetMessageId)
+        : targetMessageId;
+    const targetNode = viewport?.querySelector<HTMLElement>(`[data-message-id="${escapedId}"]`);
+
+    if (!targetNode) {
+      notifications.show({
+        message: 'Tin nhắn gốc nằm ở phần lịch sử cũ hơn, hãy cuộn lên để tải thêm.',
+        color: 'blue',
+      });
       return;
     }
-    el.scrollTo({ top: el.scrollHeight, behavior });
-    isNearBottomRef.current = true;
-    setIsAtBottom(true);
+
+    targetNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMessageId(targetMessageId);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedMessageId((current) => (current === targetMessageId ? null : current));
+      highlightTimerRef.current = null;
+    }, 1500);
   }, []);
+
+  const clearAutoScrollLock = useCallback(() => {
+    isAutoScrollingRef.current = false;
+    if (autoScrollTimerRef.current !== null) {
+      window.clearTimeout(autoScrollTimerRef.current);
+      autoScrollTimerRef.current = null;
+    }
+  }, []);
+
+  const scrollToBottom = useCallback(
+    (behavior: ScrollBehavior = 'smooth') => {
+      const el = viewportRef.current;
+      if (!el) {
+        return;
+      }
+
+      isNearBottomRef.current = true;
+      setIsAtBottom(true);
+      setHasPendingNewMessage(false);
+
+      if (behavior === 'smooth') {
+        clearAutoScrollLock();
+        isAutoScrollingRef.current = true;
+        autoScrollTimerRef.current = window.setTimeout(() => {
+          isAutoScrollingRef.current = false;
+          autoScrollTimerRef.current = null;
+          const currentEl = viewportRef.current;
+          if (currentEl && isNearBottomRef.current) {
+            currentEl.scrollTop = currentEl.scrollHeight;
+          }
+        }, 650);
+      } else {
+        clearAutoScrollLock();
+      }
+
+      el.scrollTo({ top: el.scrollHeight, behavior });
+    },
+    [clearAutoScrollLock],
+  );
 
   const triggerMarkReadIfNeeded = useCallback(
     (latestMsg: MessageItem | undefined) => {
@@ -159,44 +238,153 @@ export function MessageList({
     }
   }, [hasNextPage, isFetchingNextPage, onFetchNextPage, topEntry?.isIntersecting]);
 
+  const triggerMarkReadRef = useRef(triggerMarkReadIfNeeded);
+  useEffect(() => {
+    triggerMarkReadRef.current = triggerMarkReadIfNeeded;
+  }, [triggerMarkReadIfNeeded]);
+
+  useEffect(() => {
+    return () => {
+      clearAutoScrollLock();
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, [clearAutoScrollLock]);
+
+  useEffect(() => {
+    if (!isFetchingNextPage && prevScrollHeightRef.current !== null) {
+      prevScrollHeightRef.current = null;
+    }
+  }, [isFetchingNextPage]);
+
+  // Cancel programmatic scroll lock immediately if user manually interacts to scroll up
+  useEffect(() => {
+    if (!viewportEl) {
+      return;
+    }
+    const handleManualScrollIntent = () => {
+      clearAutoScrollLock();
+    };
+
+    viewportEl.addEventListener('wheel', handleManualScrollIntent, { passive: true });
+    viewportEl.addEventListener('touchstart', handleManualScrollIntent, { passive: true });
+    viewportEl.addEventListener('pointerdown', handleManualScrollIntent, { passive: true });
+    return () => {
+      viewportEl.removeEventListener('wheel', handleManualScrollIntent);
+      viewportEl.removeEventListener('touchstart', handleManualScrollIntent);
+      viewportEl.removeEventListener('pointerdown', handleManualScrollIntent);
+    };
+  }, [clearAutoScrollLock, viewportEl]);
+
   // Preserve scroll position when older messages are prepended, and auto-scroll on new bottom messages
   useLayoutEffect(() => {
+    orderedMessagesRef.current = orderedMessages;
     const el = viewportRef.current;
     if (!el) {
       return;
     }
 
-    if (prevScrollHeightRef.current !== null) {
+    const topMsg = orderedMessages[0];
+    const latestMsg = orderedMessages[orderedMessages.length - 1];
+
+    if (prevScrollHeightRef.current !== null && topMsg?.id !== prevTopMsgIdRef.current) {
       const diff = el.scrollHeight - prevScrollHeightRef.current;
       if (diff > 0) {
         el.scrollTop += diff;
       }
       prevScrollHeightRef.current = null;
+      prevTopMsgIdRef.current = topMsg?.id ?? null;
       return;
     }
 
-    const latestMsg = orderedMessages[orderedMessages.length - 1];
+    prevTopMsgIdRef.current = topMsg?.id ?? null;
+
     if (!latestMsg) {
       return;
     }
 
     if (!initialScrolledRef.current) {
-      el.scrollTop = el.scrollHeight;
-      initialScrolledRef.current = true;
-      prevBottomMsgIdRef.current = latestMsg.id;
-      triggerMarkReadIfNeeded(latestMsg);
+      if (el.clientHeight > 0 && el.scrollHeight > 0) {
+        el.scrollTop = el.scrollHeight;
+        initialScrolledRef.current = true;
+        isNearBottomRef.current = true;
+        lastKnownClientHeightRef.current = el.clientHeight;
+        prevViewportHeightRef.current = el.clientHeight;
+        prevBottomMsgIdRef.current = latestMsg.id;
+        window.requestAnimationFrame(() => {
+          const currentEl = viewportRef.current;
+          if (currentEl && currentEl.clientHeight > 0) {
+            currentEl.scrollTop = currentEl.scrollHeight;
+            setIsAtBottom(true);
+          }
+        });
+        triggerMarkReadRef.current(latestMsg);
+      }
       return;
     }
 
     if (prevBottomMsgIdRef.current !== latestMsg.id) {
       prevBottomMsgIdRef.current = latestMsg.id;
       const isOwnNewMessage = latestMsg.sender.id === currentUserId;
-      if (isNearBottomRef.current || isOwnNewMessage) {
-        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-        triggerMarkReadIfNeeded(latestMsg);
+      if (isOwnNewMessage || isNearBottomRef.current || isAutoScrollingRef.current) {
+        if (el.clientHeight > 0) {
+          scrollToBottom('smooth');
+          triggerMarkReadRef.current(latestMsg);
+        }
+      } else {
+        setHasPendingNewMessage(true);
       }
     }
-  }, [currentUserId, orderedMessages, triggerMarkReadIfNeeded]);
+  }, [currentUserId, orderedMessages, scrollToBottom]);
+
+  // Keep pinned to bottom when the viewport resizes (e.g. mobile keyboard / hidden->visible) or content grows
+  useEffect(() => {
+    if (!viewportEl || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    prevViewportHeightRef.current = viewportEl.clientHeight;
+    lastKnownClientHeightRef.current = viewportEl.clientHeight;
+
+    const observer = new ResizeObserver(() => {
+      const currentClientHeight = viewportEl.clientHeight;
+      const prevClientHeight = prevViewportHeightRef.current;
+      prevViewportHeightRef.current = currentClientHeight;
+      lastKnownClientHeightRef.current = currentClientHeight;
+
+      if (currentClientHeight === 0) {
+        return;
+      }
+
+      if (prevClientHeight === 0 && !initialScrolledRef.current) {
+        const latestMsg = orderedMessagesRef.current[orderedMessagesRef.current.length - 1];
+        if (latestMsg && viewportEl.scrollHeight > 0) {
+          viewportEl.scrollTop = viewportEl.scrollHeight;
+          initialScrolledRef.current = true;
+          isNearBottomRef.current = true;
+          setIsAtBottom(true);
+          prevBottomMsgIdRef.current = latestMsg.id;
+          triggerMarkReadRef.current(latestMsg);
+        }
+        return;
+      }
+
+      if (
+        prevScrollHeightRef.current === null &&
+        (isNearBottomRef.current || isAutoScrollingRef.current)
+      ) {
+        viewportEl.scrollTop = viewportEl.scrollHeight;
+      }
+    });
+
+    observer.observe(viewportEl);
+    if (contentEl) {
+      observer.observe(contentEl);
+    }
+
+    return () => observer.disconnect();
+  }, [contentEl, viewportEl]);
 
   useEffect(() => {
     if (!aiStream?.isStreaming && !aiStream?.error) {
@@ -211,10 +399,36 @@ export function MessageList({
 
   const handleScroll = () => {
     const el = viewportRef.current;
-    if (!el) {
+    if (!el || el.clientHeight === 0) {
       return;
     }
+
+    const clientHeightChanged =
+      lastKnownClientHeightRef.current > 0 &&
+      Math.abs(el.clientHeight - lastKnownClientHeightRef.current) > 2;
+    lastKnownClientHeightRef.current = el.clientHeight;
+
+    if (clientHeightChanged && isNearBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+
     const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+
+    if (isAutoScrollingRef.current) {
+      if (distanceToBottom <= 24) {
+        clearAutoScrollLock();
+        isNearBottomRef.current = true;
+        if (!isAtBottom) {
+          setIsAtBottom(true);
+        }
+        setHasPendingNewMessage(false);
+        const latestMsg = orderedMessages[orderedMessages.length - 1];
+        triggerMarkReadRef.current(latestMsg);
+      }
+      return;
+    }
+
     const nearBottom = distanceToBottom <= 100;
     isNearBottomRef.current = nearBottom;
     if (nearBottom !== isAtBottom) {
@@ -222,12 +436,29 @@ export function MessageList({
     }
 
     if (nearBottom) {
+      setHasPendingNewMessage(false);
       const latestMsg = orderedMessages[orderedMessages.length - 1];
-      triggerMarkReadIfNeeded(latestMsg);
+      triggerMarkReadRef.current(latestMsg);
     }
   };
 
-  const showNewMessagesBadge = !isAtBottom && conversation.unreadCount > 0;
+  const showNewMessagesBadge =
+    !isAtBottom && (conversation.unreadCount > 0 || hasPendingNewMessage);
+
+  const typingIndicator = typingNames.length > 0 && (
+    <Group gap="xs" mt={4} align="center">
+      <Box className={classes.typingBubble}>
+        <span className={classes.typingDot} />
+        <span className={classes.typingDot} />
+        <span className={classes.typingDot} />
+      </Box>
+      <Text size="xs" c="dimmed" fs="italic">
+        {typingNames.length === 1
+          ? `${typingNames[0]} đang nhập...`
+          : `${typingNames.length} người đang nhập...`}
+      </Text>
+    </Group>
+  );
 
   return (
     <>
@@ -247,92 +478,88 @@ export function MessageList({
             <Loader size="sm" />
           </Center>
         ) : orderedMessages.length === 0 ? (
-          <Center flex={1}>
-            <Stack align="center" gap={4}>
-              <Text size="sm" fw={500} c="dimmed">
-                Chưa có tin nhắn nào
-              </Text>
-              <Text size="xs" c="dimmed">
-                Hãy gửi lời chào để bắt đầu cuộc trò chuyện!
-              </Text>
-            </Stack>
-          </Center>
+          <Stack flex={1} justify="space-between">
+            <Center flex={1}>
+              <Stack align="center" gap={4}>
+                <Text size="sm" fw={500} c="dimmed">
+                  Chưa có tin nhắn nào
+                </Text>
+                <Text size="xs" c="dimmed">
+                  Hãy gửi lời chào để bắt đầu cuộc trò chuyện!
+                </Text>
+              </Stack>
+            </Center>
+            {typingIndicator}
+          </Stack>
         ) : (
-          orderedMessages.map((msg) => (
-            <MessageBubble
-              key={msg.id}
-              message={msg}
-              isOwn={msg.sender.id === currentUserId}
-              isGroup={conversation.type === 'Group'}
-              seenByParticipants={seenMap.get(msg.id) ?? []}
-              onRecall={onRecallMessage}
-              isRecalling={recallingMessageId === msg.id}
-              onOpenImage={(url, title) => setLightboxImage({ url, title })}
-            />
-          ))
-        )}
+          <Box ref={setContentNode} className={classes.messagesContent}>
+            {orderedMessages.map((msg) => (
+              <MessageBubble
+                key={msg.id}
+                message={msg}
+                currentUserId={currentUserId}
+                isOwn={msg.sender.id === currentUserId}
+                isGroup={conversation.type === 'Group'}
+                seenByParticipants={seenMap.get(msg.id) ?? []}
+                onRecall={onRecallMessage}
+                onReply={onReplyMessage}
+                onJumpToMessage={handleJumpToMessage}
+                isRecalling={recallingMessageId === msg.id}
+                isHighlighted={highlightedMessageId === msg.id}
+                onOpenImage={(url, title) => setLightboxImage({ url, title })}
+              />
+            ))}
 
-        {typingNames.length > 0 && (
-          <Group gap="xs" mt={4} align="center">
-            <Box className={classes.typingBubble}>
-              <span className={classes.typingDot} />
-              <span className={classes.typingDot} />
-              <span className={classes.typingDot} />
-            </Box>
-            <Text size="xs" c="dimmed" fs="italic">
-              {typingNames.length === 1
-                ? `${typingNames[0]} đang nhập...`
-                : `${typingNames.length} người đang nhập...`}
-            </Text>
-          </Group>
-        )}
+            {typingIndicator}
 
-        {aiStream?.isStreaming && (
-          <Box className={`${classes.messageRow} ${classes.messageRowIncoming}`}>
-            <UserAvatar
-              src={botParticipant?.avatarUrl}
-              name={botParticipant?.fullName ?? 'BoxChatter AI'}
-              size={28}
-            />
-            <Box className={classes.messageContentCol}>
-              {aiStream.content ? (
-                <Box className={`${classes.messageBubble} ${classes.messageBubbleIncoming}`}>
-                  <MarkdownMessage content={aiStream.content} />
+            {aiStream?.isStreaming && (
+              <Box className={`${classes.messageRow} ${classes.messageRowIncoming}`}>
+                <UserAvatar
+                  src={botParticipant?.avatarUrl}
+                  name={botParticipant?.fullName ?? 'BoxChatter AI'}
+                  size={28}
+                />
+                <Box className={classes.messageContentCol}>
+                  {aiStream.content ? (
+                    <Box className={`${classes.messageBubble} ${classes.messageBubbleIncoming}`}>
+                      <MarkdownMessage content={aiStream.content} />
+                    </Box>
+                  ) : (
+                    <Group gap="xs" mt={2} align="center">
+                      <Box className={classes.typingBubble}>
+                        <span className={classes.typingDot} />
+                        <span className={classes.typingDot} />
+                        <span className={classes.typingDot} />
+                      </Box>
+                      <Group gap={4}>
+                        <Sparkles size={12} />
+                        <Text size="xs" c="dimmed" fs="italic">
+                          BoxChatter AI đang trả lời...
+                        </Text>
+                      </Group>
+                    </Group>
+                  )}
                 </Box>
-              ) : (
-                <Group gap="xs" mt={2} align="center">
-                  <Box className={classes.typingBubble}>
-                    <span className={classes.typingDot} />
-                    <span className={classes.typingDot} />
-                    <span className={classes.typingDot} />
-                  </Box>
-                  <Group gap={4}>
-                    <Sparkles size={12} />
-                    <Text size="xs" c="dimmed" fs="italic">
-                      BoxChatter AI đang trả lời...
-                    </Text>
-                  </Group>
-                </Group>
-              )}
-            </Box>
-          </Box>
-        )}
+              </Box>
+            )}
 
-        {aiStream?.error && (
-          <Box py={4} style={{ alignSelf: 'center' }}>
-            <Text
-              size="xs"
-              c="orange"
-              px="sm"
-              py={4}
-              bg="var(--mantine-color-body)"
-              style={{
-                borderRadius: 'var(--mantine-radius-xl)',
-                border: '1px solid var(--mantine-color-orange-4)',
-              }}
-            >
-              {aiStream.error}
-            </Text>
+            {aiStream?.error && (
+              <Box py={4} style={{ alignSelf: 'center' }}>
+                <Text
+                  size="xs"
+                  c="orange"
+                  px="sm"
+                  py={4}
+                  bg="var(--mantine-color-body)"
+                  style={{
+                    borderRadius: 'var(--mantine-radius-xl)',
+                    border: '1px solid var(--mantine-color-orange-4)',
+                  }}
+                >
+                  {aiStream.error}
+                </Text>
+              </Box>
+            )}
           </Box>
         )}
 
@@ -347,10 +574,12 @@ export function MessageList({
                 triggerMarkReadIfNeeded(orderedMessages[orderedMessages.length - 1]);
               }}
             >
-              Có tin nhắn mới{' '}
-              <Badge size="xs" ml={4} color="red" variant="filled">
-                {conversation.unreadCount}
-              </Badge>
+              Có tin nhắn mới
+              {conversation.unreadCount > 0 && (
+                <Badge size="xs" ml={6} color="red" variant="filled">
+                  {conversation.unreadCount}
+                </Badge>
+              )}
             </Button>
           </Box>
         )}

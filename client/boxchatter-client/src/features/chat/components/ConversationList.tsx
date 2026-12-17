@@ -52,6 +52,7 @@ export function ConversationList({
   const [debouncedSearch] = useDebouncedValue(search, 200);
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);
+  const typingUsers = useChatStore((state) => state.typingUsers);
   const { isMuted, toggleMuted } = useNotificationSound();
   const { data: aiBot } = useAiBotProfile();
   const openAiBotMutation = useOpenAiBotChat();
@@ -222,6 +223,7 @@ export function ConversationList({
                   (counterpart && !conv.isBlocked
                     ? onlineUserIds.has(counterpart.userId) || conv.isOnline
                     : false);
+                const isTypingInConv = (typingUsers[conv.id]?.length ?? 0) > 0;
 
                 return (
                   <UnstyledButton
@@ -265,11 +267,14 @@ export function ConversationList({
                         <Group justify="space-between" gap="xs" wrap="nowrap" mt={2}>
                           <Text
                             size="xs"
-                            c={conv.unreadCount > 0 ? undefined : 'dimmed'}
-                            fw={conv.unreadCount > 0 ? 600 : 400}
+                            c={isTypingInConv ? 'blue' : conv.unreadCount > 0 ? undefined : 'dimmed'}
+                            fw={isTypingInConv || conv.unreadCount > 0 ? 600 : 400}
+                            fs={isTypingInConv ? 'italic' : undefined}
                             truncate
                           >
-                            {formatLastMessagePreview(conv.lastMessage, currentUserId)}
+                            {isTypingInConv
+                              ? 'Đang nhập...'
+                              : formatLastMessagePreview(conv.lastMessage, currentUserId)}
                           </Text>
                           {conv.unreadCount > 0 && (
                             <Badge size="xs" circle color="blue" variant="filled">

@@ -93,7 +93,19 @@ namespace BoxChatter.Infrastructure.Repositories
                 MessageType = m.MessageType,
                 IsDeleted = m.IsDeleted,
                 DeletedAt = m.DeletedAt,
-                CreatedAt = m.CreatedAt
+                CreatedAt = m.CreatedAt,
+                ReplyToMessage = m.ReplyToMessage == null
+                    ? null
+                    : new ReplyMessageSummaryResponse
+                    {
+                        Id = m.ReplyToMessage.Id,
+                        SenderId = m.ReplyToMessage.SenderId,
+                        SenderName = m.ReplyToMessage.Sender.FullName,
+                        Content = m.ReplyToMessage.IsDeleted ? null : m.ReplyToMessage.Content,
+                        MediaUrl = m.ReplyToMessage.IsDeleted ? null : m.ReplyToMessage.MediaUrl,
+                        MessageType = m.ReplyToMessage.MessageType,
+                        IsDeleted = m.ReplyToMessage.IsDeleted
+                    }
             });
         }
     }

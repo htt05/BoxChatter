@@ -1,30 +1,39 @@
 import { ActionIcon, Avatar, Box, Group, Image, Menu, Stack, Text, Tooltip } from '@mantine/core';
-import { Download, FileText, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Download, FileText, MoreHorizontal, Reply, Trash2 } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import classes from '@/features/chat/components/Chat.module.css';
 import { MarkdownMessage } from '@/features/chat/components/MarkdownMessage';
+import { MessageQuoteBlock } from '@/features/chat/components/MessageQuoteBlock';
 import { formatMessageTime } from '@/features/chat/utils/chatHelpers';
 import { useIsMobile } from '@/hooks/useResponsive';
 import type { ConversationParticipant, MessageItem } from '@/types/chat';
 
 interface MessageBubbleProps {
   message: MessageItem;
+  currentUserId: string;
   isOwn: boolean;
   isGroup: boolean;
   seenByParticipants: ConversationParticipant[];
   onRecall: (messageId: string) => void;
+  onReply: (message: MessageItem) => void;
+  onJumpToMessage: (messageId: string) => void;
   onOpenImage: (url: string, title?: string) => void;
   isRecalling?: boolean;
+  isHighlighted?: boolean;
 }
 
 export function MessageBubble({
   message,
+  currentUserId,
   isOwn,
   isGroup,
   seenByParticipants,
   onRecall,
+  onReply,
+  onJumpToMessage,
   onOpenImage,
   isRecalling = false,
+  isHighlighted = false,
 }: MessageBubbleProps) {
   const isMobile = useIsMobile();
 
@@ -120,9 +129,10 @@ export function MessageBubble({
 
   return (
     <Box
+      data-message-id={message.id}
       className={`${classes.messageRow} ${
         isOwn ? classes.messageRowOutgoing : classes.messageRowIncoming
-      }`}
+      } ${isHighlighted ? classes.messageHighlight : ''}`}
     >
       {!isOwn && (
         <UserAvatar
@@ -139,34 +149,57 @@ export function MessageBubble({
           </Text>
         )}
 
+        {message.replyToMessage && (
+          <MessageQuoteBlock
+            replyToMessage={message.replyToMessage}
+            currentUserId={currentUserId}
+            isOwnMessage={isOwn}
+            onJumpToMessage={onJumpToMessage}
+          />
+        )}
+
         <Box className={classes.bubbleWrapper}>
           {renderContent()}
 
-          {isOwn && !message.isDeleted && (
-            <Box className={classes.messageActions}>
-              <Menu position="top-end" withinPortal>
-                <Menu.Target>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size={isMobile ? 40 : 'sm'}
-                    loading={isRecalling}
-                    aria-label="Tùy chọn tin nhắn"
-                  >
-                    <MoreHorizontal size={15} />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item
-                    color="red"
-                    leftSection={<Trash2 size={14} />}
-                    onClick={() => onRecall(message.id)}
-                  >
-                    Thu hồi tin nhắn
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
-            </Box>
+          {!message.isDeleted && (
+            <Group gap={2} wrap="nowrap" className={classes.messageActions}>
+              <Tooltip label="Trả lời tin nhắn">
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size={isMobile ? 40 : 'sm'}
+                  onClick={() => onReply(message)}
+                  aria-label="Trả lời tin nhắn"
+                >
+                  <Reply size={15} />
+                </ActionIcon>
+              </Tooltip>
+
+              {isOwn && (
+                <Menu position="top-end" withinPortal>
+                  <Menu.Target>
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      size={isMobile ? 40 : 'sm'}
+                      loading={isRecalling}
+                      aria-label="Tùy chọn tin nhắn"
+                    >
+                      <MoreHorizontal size={15} />
+                    </ActionIcon>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item
+                      color="red"
+                      leftSection={<Trash2 size={14} />}
+                      onClick={() => onRecall(message.id)}
+                    >
+                      Thu hồi tin nhắn
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
+              )}
+            </Group>
           )}
         </Box>
 

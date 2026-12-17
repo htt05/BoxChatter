@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Box, Center, Loader, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
@@ -15,8 +15,10 @@ import {
   useSendMessage,
 } from '@/features/chat/hooks/useChat';
 import { dismissConversationNotice } from '@/features/notifications/hooks/useMessageNotifier';
+import { invokeJoinConversation } from '@/hooks/useSignalR';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { DEFAULT_CHAT_THEME, useChatStore } from '@/stores/useChatStore';
+import type { MessageItem } from '@/types/chat';
 
 interface ChatWindowProps {
   conversationId: string;
@@ -45,15 +47,26 @@ export function ChatWindow({
     Boolean(state.aiStreams[conversationId]?.isStreaming),
   );
   const clearAiStreamError = useChatStore((state) => state.clearAiStreamError);
+  const isSignalRConnected = useChatStore((state) => state.isSignalRConnected);
 
   const [groupDrawerOpened, { open: openGroupDrawer, close: closeGroupDrawer }] =
     useDisclosure(false);
+  const [replyState, setReplyState] = useState<{ conversationId: string; message: MessageItem } | null>(
+    null,
+  );
+  const replyingToMessage = replyState?.conversationId === conversationId ? replyState.message : null;
 
   const { data: conversations = [] } = useConversations();
 
   useEffect(() => {
     dismissConversationNotice(conversationId);
   }, [conversationId]);
+
+  useEffect(() => {
+    if (conversationId && isSignalRConnected) {
+      void invokeJoinConversation(conversationId);
+    }
+  }, [conversationId, isSignalRConnected]);
   const cachedConversation = conversations.find((c) => c.id === conversationId);
 
   const { data: fallbackConversation, isLoading: isConvLoading } = useQuery({
@@ -143,6 +156,7 @@ export function ChatWindow({
         hasNextPage={Boolean(hasNextPage)}
         onFetchNextPage={() => void fetchNextPage()}
         onRecallMessage={(messageId) => deleteMessageMutation.mutate(messageId)}
+        onReplyMessage={(message) => setReplyState({ conversationId, message })}
         recallingMessageId={
           deleteMessageMutation.isPending ? deleteMessageMutation.variables : null
         }
@@ -158,6 +172,11 @@ export function ChatWindow({
         isAiConversation={isAiConversation}
         isAiStreaming={isAiStreaming}
         isSending={sendMessageMutation.isPending}
+        replyingTo={replyingToMessage}
+        onCancelReply={() => setReplyState(null)}
+        onRestoreReply={(message) =>
+          setReplyState((prev) => prev ?? { conversationId, message })
+        }
         onSend={async (payload) => {
           if (isAiConversation) {
             clearAiStreamError(conversationId);

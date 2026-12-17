@@ -31,6 +31,13 @@ namespace BoxChatter.Application.Validators
             RuleFor(x => x)
                 .Must(x => x.MessageType == MessageType.Text || !string.IsNullOrWhiteSpace(x.MediaUrl))
                 .WithMessage("MediaUrl is required for image and file messages.");
+
+            When(x => x.ReplyToMessageId.HasValue, () =>
+            {
+                RuleFor(x => x.ReplyToMessageId!.Value)
+                    .NotEqual(Guid.Empty)
+                    .WithMessage("ReplyToMessageId must be a valid non-empty identifier.");
+            });
         }
     }
 }

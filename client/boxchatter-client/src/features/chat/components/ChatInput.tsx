@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { ActionIcon, Box, Group, Image, Paper, Text, Textarea, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { FileText, Lock, Paperclip, SendHorizontal, ShieldAlert, X } from 'lucide-react';
+import { FileText, Lock, Paperclip, Reply, SendHorizontal, ShieldAlert, X } from 'lucide-react';
 import { mediaApi } from '@/api/mediaApi';
 import { EmojiPickerButton } from '@/components/ui/EmojiPickerButton';
 import classes from '@/features/chat/components/Chat.module.css';
 import { invokeSendTyping } from '@/hooks/useSignalR';
 import { useIsMobile } from '@/hooks/useResponsive';
-import type { SendMessageRequest } from '@/types/chat';
+import type { MessageItem, SendMessageRequest } from '@/types/chat';
 import type { MediaUploadResponse } from '@/types/media';
 import { insertTextAtCursor } from '@/utils/cursorText';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_CHAT_FILES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip';
+const TYPING_STOP_DELAY_MS = 2500;
+const TYPING_HEARTBEAT_MS = 3000;
 
 interface PendingAttachment {
   fileName: string;
@@ -27,6 +29,9 @@ interface ChatInputProps {
   isAiConversation?: boolean;
   isAiStreaming?: boolean;
   isSending?: boolean;
+  replyingTo?: MessageItem | null;
+  onCancelReply?: () => void;
+  onRestoreReply?: (message: MessageItem) => void;
   onSend: (payload: SendMessageRequest) => Promise<void>;
 }
 
@@ -37,6 +42,9 @@ export function ChatInput({
   isAiConversation = false,
   isAiStreaming = false,
   isSending = false,
+  replyingTo = null,
+  onCancelReply,
+  onRestoreReply,
   onSend,
 }: ChatInputProps) {
   const isMobile = useIsMobile();
@@ -48,8 +56,20 @@ export function ChatInput({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
   const typingTimeoutRef = useRef<number | null>(null);
+  const typingHeartbeatRef = useRef<number | null>(null);
   const isTypingRef = useRef(false);
+  const typingStartPendingRef = useRef(false);
+  const hasActiveTextRef = useRef(false);
+  const prevReplyingIdRef = useRef<string | null>(null);
   const isSubmittingRef = useRef(false);
+
+  const refocusTextarea = () => {
+    const el = textareaRef.current;
+    if (!el || disabled) {
+      return;
+    }
+    el.focus({ preventScroll: true });
+  };
 
   const syncSelection = () => {
     const el = textareaRef.current;
@@ -77,23 +97,60 @@ export function ChatInput({
     });
   };
 
+  const emitTypingStart = () => {
+    if (typingStartPendingRef.current) {
+      return;
+    }
+    typingStartPendingRef.current = true;
+    void invokeSendTyping(conversationId, true)
+      .then((sent) => {
+        if (sent && hasActiveTextRef.current) {
+          isTypingRef.current = true;
+        }
+      })
+      .finally(() => {
+        typingStartPendingRef.current = false;
+      });
+  };
+
   const stopTyping = () => {
+    hasActiveTextRef.current = false;
     if (typingTimeoutRef.current !== null) {
       window.clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = null;
     }
-    if (isTypingRef.current) {
+    if (typingHeartbeatRef.current !== null) {
+      window.clearInterval(typingHeartbeatRef.current);
+      typingHeartbeatRef.current = null;
+    }
+    if (isTypingRef.current || typingStartPendingRef.current) {
       isTypingRef.current = false;
       void invokeSendTyping(conversationId, false);
     }
   };
 
   useEffect(() => {
+    const nextReplyId = replyingTo?.id ?? null;
+    if (nextReplyId && nextReplyId !== prevReplyingIdRef.current && !disabled) {
+      window.requestAnimationFrame(() => {
+        textareaRef.current?.focus({ preventScroll: true });
+      });
+    }
+    prevReplyingIdRef.current = nextReplyId;
+  }, [disabled, replyingTo?.id]);
+
+  useEffect(() => {
     return () => {
+      hasActiveTextRef.current = false;
       if (typingTimeoutRef.current !== null) {
         window.clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
       }
-      if (isTypingRef.current) {
+      if (typingHeartbeatRef.current !== null) {
+        window.clearInterval(typingHeartbeatRef.current);
+        typingHeartbeatRef.current = null;
+      }
+      if (isTypingRef.current || typingStartPendingRef.current) {
         isTypingRef.current = false;
         void invokeSendTyping(conversationId, false);
       }
@@ -108,9 +165,18 @@ export function ChatInput({
       return;
     }
 
+    hasActiveTextRef.current = true;
+
     if (!isTypingRef.current) {
-      isTypingRef.current = true;
-      void invokeSendTyping(conversationId, true);
+      emitTypingStart();
+    }
+
+    if (typingHeartbeatRef.current === null) {
+      typingHeartbeatRef.current = window.setInterval(() => {
+        if (hasActiveTextRef.current) {
+          emitTypingStart();
+        }
+      }, TYPING_HEARTBEAT_MS);
     }
 
     if (typingTimeoutRef.current !== null) {
@@ -118,10 +184,8 @@ export function ChatInput({
     }
 
     typingTimeoutRef.current = window.setTimeout(() => {
-      isTypingRef.current = false;
-      typingTimeoutRef.current = null;
-      void invokeSendTyping(conversationId, false);
-    }, 2500);
+      stopTyping();
+    }, TYPING_STOP_DELAY_MS);
   };
 
   const handleFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -161,29 +225,48 @@ export function ChatInput({
       return;
     }
 
+    // Keep focus on the textarea synchronously within the tap/click gesture so mobile soft keyboards stay open.
+    refocusTextarea();
     isSubmittingRef.current = true;
     stopTyping();
 
-    const payload: SendMessageRequest = attachment
+    const draftText = text;
+    const draftAttachment = attachment;
+    const draftReply = replyingTo;
+    const replyToMessageId = draftReply?.id ?? null;
+    const payload: SendMessageRequest = draftAttachment
       ? {
-          messageType: attachment.uploaded.mediaType === 'image' ? 'Image' : 'File',
-          mediaUrl: attachment.uploaded.url,
-          mediaPublicId: attachment.uploaded.publicId,
+          messageType: draftAttachment.uploaded.mediaType === 'image' ? 'Image' : 'File',
+          mediaUrl: draftAttachment.uploaded.url,
+          mediaPublicId: draftAttachment.uploaded.publicId,
           content:
-            attachment.uploaded.mediaType === 'file'
-              ? attachment.fileName
+            draftAttachment.uploaded.mediaType === 'file'
+              ? draftAttachment.fileName
               : trimmed || null,
+          ...(replyToMessageId ? { replyToMessageId } : {}),
         }
       : {
           messageType: 'Text',
           content: trimmed,
+          ...(replyToMessageId ? { replyToMessageId } : {}),
         };
+
+    setText('');
+    setAttachment(null);
+    onCancelReply?.();
+    selectionRef.current = { start: 0, end: 0 };
 
     try {
       await onSend(payload);
-      setText('');
-      setAttachment(null);
     } catch {
+      // Restore unsent draft only if the user has not already started typing the next message.
+      if (!textareaRef.current?.value) {
+        setText(draftText);
+        setAttachment(draftAttachment);
+        if (draftReply) {
+          onRestoreReply?.(draftReply);
+        }
+      }
       // Error feedback and cache invalidation are handled by useSendMessage.
     } finally {
       isSubmittingRef.current = false;
@@ -192,6 +275,12 @@ export function ChatInput({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) {
+      return;
+    }
+
+    if (event.key === 'Escape' && replyingTo && onCancelReply) {
+      event.preventDefault();
+      onCancelReply();
       return;
     }
 
@@ -221,6 +310,37 @@ export function ChatInput({
             <Text size="xs" c="dimmed">
               {blockedMessage}
             </Text>
+          </Group>
+        </Paper>
+      )}
+
+      {replyingTo && !blockedMessage && (
+        <Paper withBorder p={8} mb="xs" radius="md" className={classes.replyPreviewBar}>
+          <Group justify="space-between" wrap="nowrap" gap="xs">
+            <Group gap="xs" wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
+              <Reply size={15} style={{ flexShrink: 0, opacity: 0.8 }} />
+              <Box style={{ minWidth: 0, flex: 1 }}>
+                <Text size="xs" fw={600} truncate>
+                  Đang trả lời {replyingTo.sender.fullName}
+                </Text>
+                <Text size="xs" c="dimmed" truncate>
+                  {replyingTo.messageType === 'Image'
+                    ? replyingTo.content?.trim() || 'Hình ảnh'
+                    : replyingTo.messageType === 'File'
+                      ? replyingTo.content || 'Tệp đính kèm'
+                      : replyingTo.content}
+                </Text>
+              </Box>
+            </Group>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size={isMobile ? 40 : 'sm'}
+              onClick={onCancelReply}
+              aria-label="Hủy trả lời"
+            >
+              <X size={14} />
+            </ActionIcon>
           </Group>
         </Paper>
       )}
@@ -322,12 +442,19 @@ export function ChatInput({
         />
 
         <ActionIcon
+          type="button"
           variant="filled"
           size={isMobile ? 40 : 'lg'}
           radius="xl"
           style={{ backgroundColor: 'var(--chat-theme, var(--mantine-color-blue-filled))' }}
           disabled={disabled || isAiStreaming || isUploading || (!text.trim() && !attachment)}
           loading={isSending || isAiStreaming}
+          onMouseDown={(event) => event.preventDefault()}
+          onPointerDown={(event) => {
+            if (event.pointerType !== 'touch') {
+              event.preventDefault();
+            }
+          }}
           onClick={() => void handleSubmit()}
           aria-label="Gửi tin nhắn"
         >
