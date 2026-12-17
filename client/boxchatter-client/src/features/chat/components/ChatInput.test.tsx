@@ -2,6 +2,7 @@ import { MantineProvider } from '@mantine/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatInput } from '@/features/chat/components/ChatInput';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { invokeSendTyping } from '@/hooks/useSignalR';
 import type { MessageItem } from '@/types/chat';
 
@@ -10,7 +11,7 @@ vi.mock('@/hooks/useSignalR', () => ({
 }));
 
 vi.mock('@/hooks/useResponsive', () => ({
-  useIsMobile: () => false,
+  useIsMobile: vi.fn(() => false),
 }));
 
 const SAMPLE_REPLY_TARGET: MessageItem = {
@@ -29,6 +30,7 @@ describe('ChatInput', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    vi.mocked(useIsMobile).mockReturnValue(false);
     vi.mocked(invokeSendTyping).mockResolvedValue(true);
   });
 
@@ -108,5 +110,81 @@ describe('ChatInput', () => {
       replyToMessageId: 'msg-target-1',
     });
     expect(invokeSendTyping).toHaveBeenCalledWith('conv-1', false);
+  });
+
+  it('sends rapid sequential messages without blocking while previous send is still pending', async () => {
+    let resolveFirst!: () => void;
+    let resolveSecond!: () => void;
+    const onSend = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<void>((res) => { resolveFirst = res; }))
+      .mockImplementationOnce(() => new Promise<void>((res) => { resolveSecond = res; }));
+
+    const { rerender } = render(
+      <MantineProvider>
+        <ChatInput conversationId="conv-1" isSending={false} onSend={onSend} />
+      </MantineProvider>,
+    );
+
+    const textarea = screen.getByPlaceholderText('Nhập tin nhắn...') as HTMLTextAreaElement;
+    const sendBtn = screen.getByRole('button', { name: 'Gửi tin nhắn' });
+
+    await act(async () => {
+      fireEvent.change(textarea, { target: { value: 'Tin 1' } });
+      fireEvent.click(sendBtn);
+    });
+
+    expect(onSend).toHaveBeenNthCalledWith(1, { messageType: 'Text', content: 'Tin 1' });
+    expect(textarea.value).toBe('');
+
+    // Simulate parent re-rendering with isSending={true} while first POST is still in flight
+    rerender(
+      <MantineProvider>
+        <ChatInput conversationId="conv-1" isSending={true} onSend={onSend} />
+      </MantineProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.change(textarea, { target: { value: 'Tin 2' } });
+      fireEvent.click(sendBtn);
+    });
+
+    expect(onSend).toHaveBeenNthCalledWith(2, { messageType: 'Text', content: 'Tin 2' });
+    expect(textarea.value).toBe('');
+
+    await act(async () => {
+      resolveFirst();
+      resolveSecond();
+      await Promise.resolve();
+    });
+  });
+
+  it('inserts newline on Enter on mobile instead of auto-sending and submits via Send button', async () => {
+    vi.mocked(useIsMobile).mockReturnValue(true);
+    const onSend = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <MantineProvider>
+        <ChatInput conversationId="conv-1" onSend={onSend} />
+      </MantineProvider>,
+    );
+
+    const textarea = screen.getByPlaceholderText('Nhập tin nhắn...') as HTMLTextAreaElement;
+    expect(textarea).toHaveAttribute('enterkeyhint', 'enter');
+
+    await act(async () => {
+      fireEvent.change(textarea, { target: { value: 'Dong 1' } });
+      fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
+      await Promise.resolve();
+    });
+
+    expect(onSend).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
+      await Promise.resolve();
+    });
+
+    expect(onSend).toHaveBeenCalledWith({ messageType: 'Text', content: 'Dong 1' });
   });
 });
