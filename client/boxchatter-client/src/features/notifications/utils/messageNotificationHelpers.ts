@@ -82,6 +82,10 @@ export function formatMessageNoticeBody(
     return trimmedContent ? `📎 ${trimmedContent}` : '[Tệp đính kèm]';
   }
 
+  if (message.messageType === 'Call') {
+    return trimmedContent ? `📞 ${trimmedContent}` : '📞 Cuộc gọi thoại';
+  }
+
   return trimmedContent || 'Tin nhắn mới';
 }
 

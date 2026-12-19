@@ -62,6 +62,10 @@ export function formatLastMessagePreview(
     return `${prefix}📎 ${lastMessage.content || 'Đã gửi một tệp'}`;
   }
 
+  if (lastMessage.messageType === 'Call') {
+    return `📞 ${lastMessage.content || 'Cuộc gọi thoại'}`;
+  }
+
   return `${prefix}${lastMessage.content ?? ''}`;
 }
 
@@ -77,8 +81,11 @@ export function formatMessageTime(isoDate: string): string {
     return '';
   }
 
-  return date.toLocaleTimeString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const day = pad(date.getDate());
+  const month = pad(date.getMonth() + 1);
+  const year = date.getFullYear();
+  const hours = pad(date.getHours());
+  const minutes = pad(date.getMinutes());
+  return `${day}/${month}/${year} ${hours}:${minutes}`;
 }

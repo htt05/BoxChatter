@@ -1,10 +1,12 @@
 import { ActionIcon, Box, Group, Text, Tooltip } from '@mantine/core';
-import { ArrowLeft, Info, Minus, Users, X } from 'lucide-react';
+import { ArrowLeft, Info, Minus, Phone, Users, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { requestStartVoiceCall } from '@/features/call/utils/callSignalBus';
 import classes from '@/features/chat/components/Chat.module.css';
 import { formatConversationStatus } from '@/features/chat/utils/chatHelpers';
 import { useIsMobile } from '@/hooks/useResponsive';
+import { useCallStore } from '@/stores/useCallStore';
 import { useChatStore } from '@/stores/useChatStore';
 import type { ConversationItem } from '@/types/chat';
 
@@ -35,11 +37,24 @@ export function ChatHeader({
   const isMobile = useIsMobile();
   const onlineUserIds = useChatStore((state) => state.onlineUserIds);
   const lastSeenByUserId = useChatStore((state) => state.lastSeenByUserId);
+  const isInCall = useCallStore((state) => state.phase !== 'idle');
 
   const counterpart =
     conversation.type === 'Direct'
       ? conversation.participants.find((p) => p.userId !== currentUserId)
       : null;
+
+  const isDirectHumanChat =
+    conversation.type === 'Direct' &&
+    Boolean(counterpart) &&
+    !conversation.isBot &&
+    !counterpart?.isBot;
+  const canCall = Boolean(conversation.canVoiceCall) && !isInCall;
+  const callTooltip = isInCall
+    ? 'Bạn đang trong một cuộc gọi khác'
+    : !conversation.canVoiceCall
+      ? 'Chỉ có thể gọi thoại cho bạn bè khi không bị chặn'
+      : 'Gọi thoại';
 
   const isOnline =
     counterpart && !conversation.isBlocked
@@ -99,6 +114,25 @@ export function ChatHeader({
       </Group>
 
       <Group gap={4} wrap="nowrap">
+        {isDirectHumanChat && (
+          <Tooltip label={callTooltip}>
+            <Box component="span" style={{ display: 'inline-flex' }}>
+              <ActionIcon
+                variant="subtle"
+                color="green"
+                size={variant === 'popup' ? 'md' : isMobile ? 40 : 'lg'}
+                disabled={!canCall}
+                onClick={() => {
+                  void requestStartVoiceCall(conversation.id);
+                }}
+                aria-label="Gọi thoại"
+              >
+                <Phone size={variant === 'popup' ? 16 : 18} />
+              </ActionIcon>
+            </Box>
+          </Tooltip>
+        )}
+
         {variant === 'popup' && conversation.type === 'Group' && onOpenGroupDrawer && (
           <Tooltip label="Thông tin nhóm">
             <ActionIcon variant="subtle" onClick={onOpenGroupDrawer} aria-label="Thông tin nhóm">

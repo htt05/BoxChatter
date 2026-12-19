@@ -57,4 +57,19 @@ describe('notificationHelpers', () => {
     expect(getNotificationTargetUrl(like)).toBe('/posts/post-1');
     expect(getNotificationTargetUrl(reply)).toBe('/posts/post-1?commentId=cmt-99');
   });
+
+  it('maps MissedCall to conversation URL with missed call text', () => {
+    const missed: NotificationItem = {
+      id: 'n5',
+      type: 'MissedCall',
+      referenceId: 'conv-42',
+      secondaryReferenceId: 'call-9',
+      isRead: false,
+      createdAt: '2026-12-19T12:00:00Z',
+      actor: baseActor,
+    };
+
+    expect(getNotificationTargetUrl(missed)).toBe('/messages?conv=conv-42');
+    expect(getNotificationActionText('MissedCall')).toContain('gọi nhỡ');
+  });
 });

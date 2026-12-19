@@ -1,5 +1,5 @@
 import { Avatar, Indicator, type MantineSize } from '@mantine/core';
-import { resolveMediaUrl } from '@/utils/mediaUrl';
+import { getOptimizedImageUrl, IMAGE_WIDTH_PRESETS } from '@/utils/mediaUrl';
 
 interface UserAvatarProps {
   src?: string | null;
@@ -29,7 +29,11 @@ export function UserAvatar({
   showStatus = false,
   onClick,
 }: UserAvatarProps) {
-  const resolvedSrc = resolveMediaUrl(src);
+  const targetWidth =
+    typeof size === 'number' && size >= 120
+      ? IMAGE_WIDTH_PRESETS.chatBubble
+      : IMAGE_WIDTH_PRESETS.thumbnail;
+  const resolvedSrc = getOptimizedImageUrl(src, targetWidth);
   const avatar = (
     <Avatar
       src={resolvedSrc || undefined}

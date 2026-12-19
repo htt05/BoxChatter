@@ -4,6 +4,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { Outlet, useLocation } from 'react-router-dom';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { ChangePasswordModal } from '@/features/auth/components/ChangePasswordModal';
+import { CallManager } from '@/features/call/components/CallManager';
 import { FloatingChatDock } from '@/features/chat/components/FloatingChatDock';
 import { AppHeader } from '@/features/layout/components/AppHeader';
 import { ContactsAside } from '@/features/layout/components/ContactsAside';
@@ -90,6 +91,8 @@ export function MainLayout() {
       {isMobile && !(isMessagesRoute && isMobileThreadOpen) && <MobileBottomNav />}
 
       <FloatingChatDock />
+
+      <CallManager />
 
       <ChangePasswordModal opened={changePasswordOpened} onClose={closeChangePassword} />
     </AppShell>

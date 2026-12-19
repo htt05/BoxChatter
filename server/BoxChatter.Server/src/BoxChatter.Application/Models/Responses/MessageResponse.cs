@@ -56,5 +56,10 @@ namespace BoxChatter.Application.Models.Responses
         /// Gets or sets the summary of the message this message replies to, if any.
         /// </summary>
         public ReplyMessageSummaryResponse? ReplyToMessage { get; set; }
+
+        /// <summary>
+        /// Gets or sets the voice call summary metadata when <see cref="MessageType"/> is <see cref="MessageType.Call"/>.
+        /// </summary>
+        public CallMessageSummaryResponse? Call { get; set; }
     }
 }

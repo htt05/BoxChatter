@@ -53,6 +53,11 @@ namespace BoxChatter.Domain.Entities
         public Guid? ReplyToMessageId { get; set; }
 
         /// <summary>
+        /// Gets or sets the optional identifier of the associated voice call record.
+        /// </summary>
+        public Guid? CallId { get; set; }
+
+        /// <summary>
         /// Gets or sets the navigation property to the parent conversation.
         /// </summary>
         public Conversation Conversation { get; set; } = null!;
@@ -66,5 +71,10 @@ namespace BoxChatter.Domain.Entities
         /// Gets or sets the optional navigation property to the replied message.
         /// </summary>
         public Message? ReplyToMessage { get; set; }
+
+        /// <summary>
+        /// Gets or sets the optional navigation property to the associated voice call.
+        /// </summary>
+        public Call? Call { get; set; }
     }
 }

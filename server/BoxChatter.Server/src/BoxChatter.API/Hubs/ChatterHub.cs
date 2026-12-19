@@ -1,5 +1,8 @@
 using BoxChatter.API.Extensions;
 using BoxChatter.Application.Interfaces;
+using BoxChatter.Application.Models.Responses;
+using BoxChatter.Domain.Enums;
+using BoxChatter.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
@@ -14,6 +17,7 @@ namespace BoxChatter.API.Hubs
         private readonly IPresenceTracker _presenceTracker;
         private readonly IConversationRepository _conversationRepository;
         private readonly IConversationService _conversationService;
+        private readonly ICallService _callService;
         private readonly IFriendshipRepository _friendshipRepository;
         private readonly IUserRepository _userRepository;
         private readonly IUnitOfWork _unitOfWork;
@@ -26,6 +30,7 @@ namespace BoxChatter.API.Hubs
             IPresenceTracker presenceTracker,
             IConversationRepository conversationRepository,
             IConversationService conversationService,
+            ICallService callService,
             IFriendshipRepository friendshipRepository,
             IUserRepository userRepository,
             IUnitOfWork unitOfWork,
@@ -34,6 +39,7 @@ namespace BoxChatter.API.Hubs
             _presenceTracker = presenceTracker;
             _conversationRepository = conversationRepository;
             _conversationService = conversationService;
+            _callService = callService;
             _friendshipRepository = friendshipRepository;
             _userRepository = userRepository;
             _unitOfWork = unitOfWork;
@@ -86,6 +92,8 @@ namespace BoxChatter.API.Hubs
                 }
             }
 
+            _callService.HandleUserReconnected(userId, Context.ConnectionId);
+
             await base.OnConnectedAsync();
         }
 
@@ -120,6 +128,8 @@ namespace BoxChatter.API.Hubs
                         await Clients.Groups(onlineFriendGroups).SendAsync("UserOffline", userId, lastSeen);
                     }
                 }
+
+                await _callService.HandleUserDisconnectedAsync(userId, Context.ConnectionId);
             }
 
             await base.OnDisconnectedAsync(exception);
@@ -183,6 +193,120 @@ namespace BoxChatter.API.Hubs
                 ?? throw new HubException("Unauthorized.");
 
             await _conversationService.MarkAsReadAsync(userId, conversationId, messageId);
+        }
+
+        /// <summary>
+        /// Initiates a 1-1 voice call in the specified direct conversation.
+        /// </summary>
+        public Task<CallSessionResponse> StartCall(Guid conversationId)
+        {
+            var userId = Context.User?.GetCurrentUserId()
+                ?? throw new HubException("Unauthorized.");
+
+            return ExecuteCallActionAsync(() =>
+                _callService.StartCallAsync(userId, conversationId, Context.ConnectionId));
+        }
+
+        /// <summary>
+        /// Accepts a ringing incoming voice call on the calling tab/device connection.
+        /// </summary>
+        public Task<CallSessionResponse> AcceptCall(Guid callId)
+        {
+            var userId = Context.User?.GetCurrentUserId()
+                ?? throw new HubException("Unauthorized.");
+
+            return ExecuteCallActionAsync(() =>
+                _callService.AcceptCallAsync(userId, callId, Context.ConnectionId));
+        }
+
+        /// <summary>
+        /// Rejects a ringing incoming voice call.
+        /// </summary>
+        public Task RejectCall(Guid callId)
+        {
+            var userId = Context.User?.GetCurrentUserId()
+                ?? throw new HubException("Unauthorized.");
+
+            return ExecuteCallActionAsync(() => _callService.RejectCallAsync(userId, callId));
+        }
+
+        /// <summary>
+        /// Cancels a ringing outgoing voice call.
+        /// </summary>
+        public Task CancelCall(Guid callId, CallEndReason reason = CallEndReason.CallerCancelled)
+        {
+            var userId = Context.User?.GetCurrentUserId()
+                ?? throw new HubException("Unauthorized.");
+
+            return ExecuteCallActionAsync(() => _callService.CancelCallAsync(userId, callId, reason));
+        }
+
+        /// <summary>
+        /// Ends an active voice call.
+        /// </summary>
+        public Task EndCall(Guid callId, CallEndReason reason = CallEndReason.NormalHangup)
+        {
+            var userId = Context.User?.GetCurrentUserId()
+                ?? throw new HubException("Unauthorized.");
+
+            return ExecuteCallActionAsync(() => _callService.EndCallAsync(userId, callId, reason));
+        }
+
+        /// <summary>
+        /// Relays a WebRTC SDP offer to the other call participant.
+        /// </summary>
+        public Task SendOffer(Guid callId, string sdp)
+        {
+            var userId = Context.User?.GetCurrentUserId()
+                ?? throw new HubException("Unauthorized.");
+
+            return ExecuteCallActionAsync(() => _callService.RelayOfferAsync(userId, callId, sdp));
+        }
+
+        /// <summary>
+        /// Relays a WebRTC SDP answer to the other call participant.
+        /// </summary>
+        public Task SendAnswer(Guid callId, string sdp)
+        {
+            var userId = Context.User?.GetCurrentUserId()
+                ?? throw new HubException("Unauthorized.");
+
+            return ExecuteCallActionAsync(() => _callService.RelayAnswerAsync(userId, callId, sdp));
+        }
+
+        /// <summary>
+        /// Relays a WebRTC ICE candidate to the other call participant.
+        /// </summary>
+        public Task SendIceCandidate(Guid callId, string candidate)
+        {
+            var userId = Context.User?.GetCurrentUserId()
+                ?? throw new HubException("Unauthorized.");
+
+            return ExecuteCallActionAsync(() => _callService.RelayIceCandidateAsync(userId, callId, candidate));
+        }
+
+        private static async Task<T> ExecuteCallActionAsync<T>(Func<Task<T>> action)
+        {
+            try
+            {
+                return await action();
+            }
+            catch (AppException ex)
+            {
+                throw new HubException(ex.Message);
+            }
+        }
+
+        private static async Task ExecuteCallActionAsync(Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (AppException ex)
+            {
+                throw new HubException(ex.Message);
+            }
         }
 
         private async Task<List<string>> GetOnlineFriendGroupsAsync(Guid userId)

@@ -3,7 +3,8 @@ export type NotificationType =
   | 'FriendAccepted'
   | 'Like'
   | 'Comment'
-  | 'CommentReply';
+  | 'CommentReply'
+  | 'MissedCall';
 
 export interface NotificationActor {
   id: string;

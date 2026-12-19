@@ -60,6 +60,43 @@ export function MessagesPage() {
     };
   }, [isMobileThreadVisible, setGlobalMobileThreadOpen]);
 
+  // Keep /messages pinned cleanly above the iOS Safari / mobile soft keyboard using visualViewport.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) {
+      return;
+    }
+
+    const vv = window.visualViewport;
+    const syncViewportHeight = () => {
+      const root = document.documentElement;
+      if (window.innerWidth < 768) {
+        const height = Math.round(vv.height);
+        const keyboardOpen = window.innerHeight - height > 120;
+        root.style.setProperty('--chat-vvh', `${height}px`);
+        root.style.setProperty(
+          '--chat-composer-pb',
+          keyboardOpen ? '8px' : 'max(10px, env(safe-area-inset-bottom))',
+        );
+      } else {
+        root.style.removeProperty('--chat-vvh');
+        root.style.removeProperty('--chat-composer-pb');
+      }
+    };
+
+    syncViewportHeight();
+    vv.addEventListener('resize', syncViewportHeight);
+    vv.addEventListener('scroll', syncViewportHeight);
+    window.addEventListener('orientationchange', syncViewportHeight);
+
+    return () => {
+      vv.removeEventListener('resize', syncViewportHeight);
+      vv.removeEventListener('scroll', syncViewportHeight);
+      window.removeEventListener('orientationchange', syncViewportHeight);
+      document.documentElement.style.removeProperty('--chat-vvh');
+      document.documentElement.style.removeProperty('--chat-composer-pb');
+    };
+  }, []);
+
   const handleSelectConversation = (conversationId: string) => {
     setActiveConversation(conversationId);
     if (queryConvId) {

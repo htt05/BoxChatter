@@ -31,6 +31,8 @@ import { extractApiErrorMessage } from '@/utils/errorMessage';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
+import { getCallSignalHandlers } from '@/features/call/utils/callSignalBus';
+import type { CallEndReason, CallSession } from '@/types/call';
 import type { ConversationItem, MessageItem } from '@/types/chat';
 import type { FriendItem } from '@/types/friend';
 import type { NotificationItem, NotificationPagedResponse } from '@/types/notification';
@@ -89,6 +91,59 @@ export async function invokeMarkAsRead(conversationId: string, messageId: string
     }
   }
   return false;
+}
+
+function requireConnectedHub(): HubConnection {
+  if (!sharedConnection || sharedConnection.state !== HubConnectionState.Connected) {
+    throw new Error('Kết nối thời gian thực đang gián đoạn. Vui lòng thử lại.');
+  }
+  return sharedConnection;
+}
+
+export async function invokeStartCall(conversationId: string): Promise<CallSession> {
+  return requireConnectedHub().invoke<CallSession>('StartCall', conversationId);
+}
+
+export async function invokeAcceptCall(callId: string): Promise<CallSession> {
+  return requireConnectedHub().invoke<CallSession>('AcceptCall', callId);
+}
+
+export async function invokeRejectCall(callId: string): Promise<void> {
+  if (sharedConnection?.state === HubConnectionState.Connected) {
+    await sharedConnection.invoke('RejectCall', callId);
+  }
+}
+
+export async function invokeCancelCall(
+  callId: string,
+  reason: CallEndReason = 'CallerCancelled',
+): Promise<void> {
+  if (sharedConnection?.state === HubConnectionState.Connected) {
+    await sharedConnection.invoke('CancelCall', callId, reason);
+  }
+}
+
+export async function invokeEndCall(
+  callId: string,
+  reason: CallEndReason = 'NormalHangup',
+): Promise<void> {
+  if (sharedConnection?.state === HubConnectionState.Connected) {
+    await sharedConnection.invoke('EndCall', callId, reason);
+  }
+}
+
+export async function invokeSendOffer(callId: string, sdp: string): Promise<void> {
+  await requireConnectedHub().invoke('SendOffer', callId, sdp);
+}
+
+export async function invokeSendAnswer(callId: string, sdp: string): Promise<void> {
+  await requireConnectedHub().invoke('SendAnswer', callId, sdp);
+}
+
+export async function invokeSendIceCandidate(callId: string, candidate: string): Promise<void> {
+  if (sharedConnection?.state === HubConnectionState.Connected) {
+    await sharedConnection.invoke('SendIceCandidate', callId, candidate);
+  }
 }
 
 export function markMessageDeletedInCache(
@@ -398,6 +453,9 @@ export function useSignalR(): void {
     connection.on('ReceiveMessage', (message: MessageItem) => {
       const currentUserId = useAuthStore.getState().user?.id;
       const isIncoming = message.sender.id !== currentUserId;
+      // FR-07: Non-missed call logs (Cancelled, Rejected, Ended, Busy) should not bump unread count or trigger message toasts.
+      const shouldNotifyAndCountUnread =
+        isIncoming && (message.messageType !== 'Call' || message.call?.status === 'Missed');
       const { isMobile, isTabletOrBelow } = getViewportFlags();
       const isActivelyViewed =
         isIncoming &&
@@ -426,7 +484,12 @@ export function useSignalR(): void {
           return {
             ...conv,
             updatedAt: message.createdAt,
-            unreadCount: !isIncoming || isActivelyViewed ? 0 : conv.unreadCount + 1,
+            unreadCount:
+              !isIncoming || isActivelyViewed
+                ? 0
+                : shouldNotifyAndCountUnread
+                  ? conv.unreadCount + 1
+                  : conv.unreadCount,
             lastMessage: {
               id: message.id,
               senderId: message.sender.id,
@@ -448,7 +511,7 @@ export function useSignalR(): void {
         void queryClient.invalidateQueries({ queryKey: ['conversations'] });
       }
 
-      if (isIncoming) {
+      if (shouldNotifyAndCountUnread) {
         notifyIncomingMessage({
           message,
           queryClient,
@@ -668,6 +731,40 @@ export function useSignalR(): void {
       if (chatStore.activeConversationId === conversationId) {
         chatStore.setActiveConversation(null);
       }
+    });
+
+    connection.on('IncomingCall', (call: CallSession) => {
+      getCallSignalHandlers()?.onIncomingCall(call);
+    });
+    connection.on('CallAccepted', (call: CallSession) => {
+      getCallSignalHandlers()?.onCallAccepted(call);
+    });
+    connection.on('CallAnsweredElsewhere', (callId: string) => {
+      getCallSignalHandlers()?.onCallAnsweredElsewhere(callId);
+    });
+    connection.on('CallRejected', (call: CallSession) => {
+      getCallSignalHandlers()?.onCallRejected(call);
+    });
+    connection.on('CallCancelled', (call: CallSession) => {
+      getCallSignalHandlers()?.onCallCancelled(call);
+    });
+    connection.on('CallEnded', (call: CallSession) => {
+      getCallSignalHandlers()?.onCallEnded(call);
+    });
+    connection.on('CallMissed', (call: CallSession) => {
+      getCallSignalHandlers()?.onCallMissed(call);
+    });
+    connection.on('CallBusy', (call: CallSession) => {
+      getCallSignalHandlers()?.onCallBusy(call);
+    });
+    connection.on('ReceiveOffer', (callId: string, sdp: string) => {
+      getCallSignalHandlers()?.onReceiveOffer(callId, sdp);
+    });
+    connection.on('ReceiveAnswer', (callId: string, sdp: string) => {
+      getCallSignalHandlers()?.onReceiveAnswer(callId, sdp);
+    });
+    connection.on('ReceiveIceCandidate', (callId: string, candidate: string) => {
+      getCallSignalHandlers()?.onReceiveIceCandidate(callId, candidate);
     });
 
     let isDisposed = false;
