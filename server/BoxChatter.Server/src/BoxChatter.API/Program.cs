@@ -45,6 +45,7 @@ namespace BoxChatter.API
                     options.PayloadSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
                 });
             builder.Services.AddScoped<IChatNotifier, SignalRChatNotifier>();
+            builder.Services.AddScoped<ICallNotifier, SignalRCallNotifier>();
             builder.Services.AddScoped<INotificationNotifier, SignalRNotificationNotifier>();
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>

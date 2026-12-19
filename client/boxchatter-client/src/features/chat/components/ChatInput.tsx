@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import { ActionIcon, Box, Group, Image, Paper, Text, Textarea, Tooltip } from '@mantine/core';
+import { ActionIcon, Box, Group, Image, Paper, Progress, Text, Textarea, Tooltip } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { FileText, Lock, Paperclip, Reply, SendHorizontal, ShieldAlert, X } from 'lucide-react';
@@ -12,15 +12,32 @@ import type { MessageItem, SendMessageRequest } from '@/types/chat';
 import type { MediaUploadResponse } from '@/types/media';
 import { insertTextAtCursor } from '@/utils/cursorText';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
+import { compressImageForUpload } from '@/utils/imageCompression';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_RAW_IMAGE_BYTES = 20 * 1024 * 1024;
 const ACCEPTED_CHAT_FILES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip';
 const TYPING_STOP_DELAY_MS = 2500;
 const TYPING_HEARTBEAT_MS = 3000;
 
 interface PendingAttachment {
   fileName: string;
-  uploaded: MediaUploadResponse;
+  previewUrl: string | null;
+  isImage: boolean;
+  status: 'compressing' | 'uploading' | 'ready';
+  progress: number;
+  uploaded: MediaUploadResponse | null;
+}
+
+function revokePreviewUrl(url: string | null | undefined): void {
+  if (url && url.startsWith('blob:')) {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function isCanceledUploadError(error: unknown): boolean {
+  const err = error as { name?: string; code?: string } | null;
+  return err?.name === 'CanceledError' || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED';
 }
 
 interface ChatInputProps {
@@ -68,6 +85,21 @@ export function ChatInput({
   const isComposingRef = useRef(false);
   const suppressCompositionEndRef = useRef(false);
   const submitEpochRef = useRef(0);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const uploadTokenRef = useRef(0);
+  const previewUrlRef = useRef<string | null>(null);
+
+  const clearAttachment = (abortInFlight = true) => {
+    if (abortInFlight) {
+      uploadTokenRef.current += 1;
+      uploadAbortRef.current?.abort();
+      uploadAbortRef.current = null;
+      setIsUploading(false);
+    }
+    revokePreviewUrl(previewUrlRef.current);
+    previewUrlRef.current = null;
+    setAttachment(null);
+  };
 
   const refocusTextarea = () => {
     const el = textareaRef.current;
@@ -147,6 +179,11 @@ export function ChatInput({
 
   useEffect(() => {
     return () => {
+      uploadTokenRef.current += 1;
+      uploadAbortRef.current?.abort();
+      uploadAbortRef.current = null;
+      revokePreviewUrl(previewUrlRef.current);
+      previewUrlRef.current = null;
       hasActiveTextRef.current = false;
       if (typingTimeoutRef.current !== null) {
         window.clearTimeout(typingTimeoutRef.current);
@@ -201,34 +238,125 @@ export function ChatInput({
       return;
     }
 
-    if (file.size > MAX_UPLOAD_BYTES) {
+    const isImageFile =
+      file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(file.name);
+    const initialMaxBytes = isImageFile ? MAX_RAW_IMAGE_BYTES : MAX_UPLOAD_BYTES;
+
+    if (file.size > initialMaxBytes) {
       notifications.show({
         title: 'Tệp quá lớn',
-        message: 'Dung lượng tệp tối đa là 10 MB.',
+        message: isImageFile
+          ? 'Dung lượng ảnh gốc tối đa là 20 MB.'
+          : 'Dung lượng tệp tối đa là 10 MB.',
         color: 'red',
       });
       return;
     }
 
+    clearAttachment(true);
+    const token = ++uploadTokenRef.current;
+    const abortController = new AbortController();
+    uploadAbortRef.current = abortController;
+
+    const localPreviewUrl = isImageFile ? URL.createObjectURL(file) : null;
+    previewUrlRef.current = localPreviewUrl;
+
     setIsUploading(true);
+    setAttachment({
+      fileName: file.name,
+      previewUrl: localPreviewUrl,
+      isImage: isImageFile,
+      status: isImageFile ? 'compressing' : 'uploading',
+      progress: 0,
+      uploaded: null,
+    });
+
     try {
-      const uploaded = await mediaApi.upload(file, 'chat');
-      setAttachment({ fileName: file.name, uploaded });
+      const preparedFile = isImageFile
+        ? await compressImageForUpload(file, { maxDimension: 1600, quality: 0.82 })
+        : file;
+
+      if (uploadTokenRef.current !== token) {
+        return;
+      }
+
+      if (preparedFile.size > MAX_UPLOAD_BYTES) {
+        clearAttachment(true);
+        notifications.show({
+          title: 'Tệp quá lớn',
+          message: 'Dung lượng tệp sau khi tối ưu vẫn vượt giới hạn 10 MB.',
+          color: 'red',
+        });
+        return;
+      }
+
+      setAttachment((prev) =>
+        prev
+          ? {
+              ...prev,
+              fileName: preparedFile.name,
+              status: 'uploading',
+              progress: 5,
+            }
+          : prev,
+      );
+
+      const uploaded = await mediaApi.upload(preparedFile, 'chat', {
+        signal: abortController.signal,
+        onProgress: (percent) => {
+          if (uploadTokenRef.current !== token) {
+            return;
+          }
+          setAttachment((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: 'uploading',
+                  progress: Math.max(prev.progress, percent),
+                }
+              : prev,
+          );
+        },
+      });
+
+      if (uploadTokenRef.current !== token) {
+        return;
+      }
+
+      setAttachment((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'ready',
+              progress: 100,
+              uploaded,
+            }
+          : prev,
+      );
     } catch (error) {
+      if (uploadTokenRef.current !== token || isCanceledUploadError(error)) {
+        return;
+      }
+      clearAttachment(false);
       notifications.show({
         title: 'Tải tệp thất bại',
         message: extractApiErrorMessage(error, 'Định dạng tệp không được hỗ trợ hoặc quá 10 MB.'),
         color: 'red',
       });
     } finally {
-      setIsUploading(false);
+      if (uploadTokenRef.current === token) {
+        uploadAbortRef.current = null;
+        setIsUploading(false);
+      }
     }
   };
 
   const handleSubmit = async () => {
     const currentText = textareaRef.current?.value ?? text;
     const trimmed = currentText.trim();
-    if ((!trimmed && !attachment) || isUploading || disabled) {
+    const readyAttachment = attachment?.status === 'ready' && attachment.uploaded ? attachment : null;
+
+    if ((!trimmed && !readyAttachment) || disabled) {
       return;
     }
 
@@ -247,44 +375,56 @@ export function ChatInput({
     stopTyping();
 
     const draftText = currentText;
-    const draftAttachment = attachment;
+    const draftAttachment = readyAttachment;
     const draftReply = replyingTo;
     const replyToMessageId = draftReply?.id ?? null;
-    const payload: SendMessageRequest = draftAttachment
-      ? {
-          messageType: draftAttachment.uploaded.mediaType === 'image' ? 'Image' : 'File',
-          mediaUrl: draftAttachment.uploaded.url,
-          mediaPublicId: draftAttachment.uploaded.publicId,
-          content:
-            draftAttachment.uploaded.mediaType === 'file'
-              ? draftAttachment.fileName
-              : trimmed || null,
-          ...(replyToMessageId ? { replyToMessageId } : {}),
-        }
-      : {
-          messageType: 'Text',
-          content: trimmed,
-          ...(replyToMessageId ? { replyToMessageId } : {}),
-        };
+    const payload: SendMessageRequest =
+      readyAttachment && readyAttachment.uploaded
+        ? {
+            messageType: readyAttachment.uploaded.mediaType === 'image' ? 'Image' : 'File',
+            mediaUrl: readyAttachment.uploaded.url,
+            mediaPublicId: readyAttachment.uploaded.publicId,
+            content:
+              readyAttachment.uploaded.mediaType === 'file'
+                ? readyAttachment.fileName
+                : trimmed || null,
+            ...(replyToMessageId ? { replyToMessageId } : {}),
+          }
+        : {
+            messageType: 'Text',
+            content: trimmed,
+            ...(replyToMessageId ? { replyToMessageId } : {}),
+          };
 
     if (textareaRef.current) {
       textareaRef.current.value = '';
     }
     setText('');
-    setAttachment(null);
+    if (readyAttachment) {
+      previewUrlRef.current = null;
+      setAttachment(null);
+    }
     onCancelReply?.();
     selectionRef.current = { start: 0, end: 0 };
 
     try {
       await onSend(payload);
+      if (readyAttachment) {
+        revokePreviewUrl(readyAttachment.previewUrl);
+      }
     } catch {
       // Restore unsent draft only if no newer message was submitted and input is still empty.
       if (submitEpochRef.current === submitEpoch && !textareaRef.current?.value) {
         setText(draftText);
-        setAttachment(draftAttachment);
+        if (draftAttachment) {
+          previewUrlRef.current = draftAttachment.previewUrl;
+          setAttachment(draftAttachment);
+        }
         if (draftReply) {
           onRestoreReply?.(draftReply);
         }
+      } else if (draftAttachment) {
+        revokePreviewUrl(draftAttachment.previewUrl);
       }
       // Error feedback and cache invalidation are handled by useSendMessage.
     } finally {
@@ -368,30 +508,50 @@ export function ChatInput({
 
       {attachment && (
         <Paper withBorder p={6} mb="xs" radius="md">
-          <Group justify="space-between" wrap="nowrap">
-            <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-              {attachment.uploaded.mediaType === 'image' ? (
+          <Group justify="space-between" wrap="nowrap" gap="xs">
+            <Group gap="xs" wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
+              {attachment.isImage && attachment.previewUrl ? (
                 <Image
-                  src={attachment.uploaded.url}
+                  src={attachment.previewUrl}
                   alt={attachment.fileName}
                   w={40}
                   h={40}
                   radius="sm"
                   fit="cover"
+                  style={{
+                    flexShrink: 0,
+                    opacity: attachment.status === 'ready' ? 1 : 0.72,
+                  }}
                 />
               ) : (
-                <FileText size={20} />
+                <FileText size={20} style={{ flexShrink: 0 }} />
               )}
-              <Text size="xs" fw={500} truncate>
-                {attachment.fileName}
-              </Text>
+              <Box style={{ minWidth: 0, flex: 1 }}>
+                <Text size="xs" fw={500} truncate>
+                  {attachment.fileName}
+                </Text>
+                {attachment.status !== 'ready' && (
+                  <Group gap={6} mt={3} wrap="nowrap">
+                    <Progress
+                      value={attachment.status === 'compressing' ? 10 : attachment.progress}
+                      size="xs"
+                      radius="xl"
+                      animated
+                      style={{ flex: 1 }}
+                    />
+                    <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+                      {attachment.status === 'compressing' ? 'Đang nén...' : `${attachment.progress}%`}
+                    </Text>
+                  </Group>
+                )}
+              </Box>
             </Group>
             <ActionIcon
               variant="subtle"
               color="gray"
               size={isMobile ? 40 : 'sm'}
-              onClick={() => setAttachment(null)}
-              aria-label="Gỡ tệp đính kèm"
+              onClick={() => clearAttachment(true)}
+              aria-label={attachment.status === 'ready' ? 'Gỡ tệp đính kèm' : 'Hủy tải lên'}
             >
               <X size={14} />
             </ActionIcon>
@@ -486,9 +646,8 @@ export function ChatInput({
           style={{ backgroundColor: 'var(--chat-theme, var(--mantine-color-blue-filled))' }}
           disabled={
             disabled ||
-            isUploading ||
             (isAiConversation && (isAiStreaming || isSending)) ||
-            (!text.trim() && !attachment)
+            (!text.trim() && !(attachment?.status === 'ready' && attachment.uploaded))
           }
           loading={isAiConversation && (isSending || isAiStreaming)}
           onMouseDown={(event) => event.preventDefault()}

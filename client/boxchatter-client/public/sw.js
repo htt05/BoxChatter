@@ -10,11 +10,17 @@ self.addEventListener('activate', (event) => {
 
 function parsePushPayload(event) {
   const fallback = {
+    type: 'message',
     title: 'BoxChatter',
     body: 'Bạn có tin nhắn mới',
     icon: '/web-app-manifest-192x192.png',
     tag: 'boxchatter-message',
     conversationId: '',
+    callId: '',
+    requireInteraction: false,
+    rejectUrl: '',
+    rejectToken: '',
+    actions: undefined,
     url: '/messages',
   };
 
@@ -25,11 +31,17 @@ function parsePushPayload(event) {
   try {
     const data = event.data.json();
     return {
+      type: data.type || fallback.type,
       title: data.title || fallback.title,
       body: data.body || fallback.body,
       icon: data.icon || fallback.icon,
       tag: data.tag || (data.conversationId ? `boxchatter-conv-${data.conversationId}` : fallback.tag),
       conversationId: data.conversationId || '',
+      callId: data.callId || '',
+      requireInteraction: Boolean(data.requireInteraction),
+      rejectUrl: data.rejectUrl || '',
+      rejectToken: data.rejectToken || '',
+      actions: Array.isArray(data.actions) ? data.actions : undefined,
       url: data.url || (data.conversationId ? `/messages?conv=${encodeURIComponent(data.conversationId)}` : '/messages'),
     };
   } catch {
@@ -76,7 +88,7 @@ self.addEventListener('push', (event) => {
         isApplePush = false;
       }
 
-      if (!isApplePush && payload.conversationId) {
+      if (!isApplePush && payload.type !== 'incoming-call' && payload.conversationId) {
         const windowClients = await self.clients.matchAll({
           type: 'window',
           includeUncontrolled: true,
@@ -91,16 +103,27 @@ self.addEventListener('push', (event) => {
         }
       }
 
-      await self.registration.showNotification(payload.title, {
+      const notificationOptions = {
         body: payload.body,
         icon: payload.icon,
         tag: payload.tag,
         renotify: true,
+        requireInteraction: payload.type === 'incoming-call' ? true : payload.requireInteraction,
         data: {
+          type: payload.type,
           conversationId: payload.conversationId,
+          callId: payload.callId,
+          rejectUrl: payload.rejectUrl,
+          rejectToken: payload.rejectToken,
           url: payload.url,
         },
-      });
+      };
+
+      if (payload.actions && payload.actions.length > 0) {
+        notificationOptions.actions = payload.actions;
+      }
+
+      await self.registration.showNotification(payload.title, notificationOptions);
     })(),
   );
 });
@@ -109,8 +132,27 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   const data = event.notification.data || {};
+  const action = event.action || '';
   const conversationId = data.conversationId || '';
-  const targetUrl = data.url || (conversationId ? `/messages?conv=${encodeURIComponent(conversationId)}` : '/messages');
+  const callId = data.callId || '';
+
+  if (data.type === 'incoming-call' && action === 'reject' && data.rejectUrl && data.rejectToken) {
+    event.waitUntil(
+      fetch(data.rejectUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: data.rejectToken }),
+      }).catch(() => {
+        // Ignore silent reject network failures when call already timed out.
+      }),
+    );
+    return;
+  }
+
+  const isCallAccept = data.type === 'incoming-call' && callId;
+  const targetUrl = isCallAccept
+    ? `/messages?conv=${encodeURIComponent(conversationId)}&call=${encodeURIComponent(callId)}&callAction=${action === 'accept' ? 'accept' : 'ring'}`
+    : data.url || (conversationId ? `/messages?conv=${encodeURIComponent(conversationId)}` : '/messages');
 
   event.waitUntil(
     (async () => {
@@ -134,11 +176,21 @@ self.addEventListener('notificationclick', (event) => {
 
       if (reusableClient && 'focus' in reusableClient) {
         await reusableClient.focus();
-        reusableClient.postMessage({
-          type: 'OPEN_CONVERSATION',
-          conversationId,
-          url: targetUrl,
-        });
+        if (isCallAccept) {
+          reusableClient.postMessage({
+            type: 'INCOMING_CALL_ACTION',
+            callId,
+            conversationId,
+            action: action === 'accept' ? 'accept' : 'ring',
+            url: targetUrl,
+          });
+        } else {
+          reusableClient.postMessage({
+            type: 'OPEN_CONVERSATION',
+            conversationId,
+            url: targetUrl,
+          });
+        }
         return;
       }
 

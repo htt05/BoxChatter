@@ -12,6 +12,8 @@ export function getNotificationActionText(type: NotificationType): string {
       return 'đã bình luận về bài viết của bạn.';
     case 'CommentReply':
       return 'đã trả lời bình luận của bạn.';
+    case 'MissedCall':
+      return 'đã gọi nhỡ cho bạn.';
   }
 }
 
@@ -20,6 +22,8 @@ export function getNotificationTargetUrl(notification: NotificationItem): string
     case 'FriendRequest':
     case 'FriendAccepted':
       return `/profile/${notification.actor.id}`;
+    case 'MissedCall':
+      return `/messages?conv=${encodeURIComponent(notification.referenceId)}`;
     case 'Like':
     case 'Comment':
     case 'CommentReply': {

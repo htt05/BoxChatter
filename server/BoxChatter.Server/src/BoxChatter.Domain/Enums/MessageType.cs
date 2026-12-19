@@ -26,6 +26,11 @@ namespace BoxChatter.Domain.Enums
         /// <summary>
         /// System-generated event message (e.g., group creation or membership changes).
         /// </summary>
-        System = 3
+        System = 3,
+
+        /// <summary>
+        /// Voice call summary card linked to a <see cref="Entities.Call"/> record.
+        /// </summary>
+        Call = 4
     }
 }

@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Center, Loader, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
@@ -89,8 +89,34 @@ export function ChatWindow({
   const sendMessageMutation = useSendMessage(conversationId);
   const deleteMessageMutation = useDeleteMessage(conversationId);
   const markAsReadMutation = useMarkAsRead();
+  const { mutate: deleteMessage } = deleteMessageMutation;
+  const { mutate: markAsRead } = markAsReadMutation;
 
-  const messages = messagesData?.pages.flatMap((page) => page.items) ?? [];
+  const messages = useMemo(
+    () => messagesData?.pages.flatMap((page) => page.items) ?? [],
+    [messagesData],
+  );
+
+  const handleRecallMessage = useCallback(
+    (messageId: string) => {
+      deleteMessage(messageId);
+    },
+    [deleteMessage],
+  );
+
+  const handleReplyMessage = useCallback(
+    (message: MessageItem) => {
+      setReplyState({ conversationId, message });
+    },
+    [conversationId],
+  );
+
+  const handleMarkAsRead = useCallback(
+    (messageId: string) => {
+      markAsRead({ conversationId, messageId });
+    },
+    [conversationId, markAsRead],
+  );
 
   const typingUserIds = useChatStore(
     (state) => state.typingUsers[conversationId] ?? EMPTY_TYPING_USERS,
@@ -146,7 +172,7 @@ export function ChatWindow({
       />
 
       <MessageList
-        key={conversationId}
+        key={`messages-${conversationId}`}
         conversation={conversation}
         messages={messages}
         currentUserId={currentUserId}
@@ -155,18 +181,16 @@ export function ChatWindow({
         isFetchingNextPage={isFetchingNextPage}
         hasNextPage={Boolean(hasNextPage)}
         onFetchNextPage={() => void fetchNextPage()}
-        onRecallMessage={(messageId) => deleteMessageMutation.mutate(messageId)}
-        onReplyMessage={(message) => setReplyState({ conversationId, message })}
+        onRecallMessage={handleRecallMessage}
+        onReplyMessage={handleReplyMessage}
         recallingMessageId={
           deleteMessageMutation.isPending ? deleteMessageMutation.variables : null
         }
-        onMarkAsRead={(messageId) =>
-          markAsReadMutation.mutate({ conversationId, messageId })
-        }
+        onMarkAsRead={handleMarkAsRead}
       />
 
       <ChatInput
-        key={conversationId}
+        key={`input-${conversationId}`}
         conversationId={conversationId}
         disabled={isBlockedDirect}
         blockedMessage={blockedMessage}

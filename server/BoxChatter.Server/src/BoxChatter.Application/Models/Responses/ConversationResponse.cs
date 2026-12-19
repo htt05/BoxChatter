@@ -68,6 +68,11 @@ namespace BoxChatter.Application.Models.Responses
         public bool BlockedByMe { get; set; }
 
         /// <summary>
+        /// Gets or sets a value indicating whether the current user can start a 1-1 voice call in this conversation.
+        /// </summary>
+        public bool CanVoiceCall { get; set; }
+
+        /// <summary>
         /// Gets or sets the count of unread messages for the current user.
         /// </summary>
         public int UnreadCount { get; set; }

@@ -106,9 +106,9 @@ namespace BoxChatter.Application.Services
             SendMessageRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (request.MessageType == MessageType.System)
+            if (request.MessageType == MessageType.System || request.MessageType == MessageType.Call)
             {
-                throw new AppException("System messages cannot be sent by users.", 400);
+                throw new AppException("System and call messages cannot be sent by users.", 400);
             }
 
             var conversation = await _conversationRepository.GetByIdWithParticipantsAsync(conversationId, cancellationToken)
@@ -193,9 +193,9 @@ namespace BoxChatter.Application.Services
                     throw new AppException("Cannot reply to a message from another conversation.", 400);
                 }
 
-                if (replyTarget.MessageType == MessageType.System)
+                if (replyTarget.MessageType == MessageType.System || replyTarget.MessageType == MessageType.Call)
                 {
-                    throw new AppException("System messages cannot be replied to.", 400);
+                    throw new AppException("System and call messages cannot be replied to.", 400);
                 }
 
                 if (replyTarget.IsDeleted)
@@ -261,9 +261,9 @@ namespace BoxChatter.Application.Services
                 throw new AppException("You do not have permission to recall this message.", 403);
             }
 
-            if (message.MessageType == MessageType.System)
+            if (message.MessageType == MessageType.System || message.MessageType == MessageType.Call)
             {
-                throw new AppException("System messages cannot be recalled.", 400);
+                throw new AppException("System and call messages cannot be recalled.", 400);
             }
 
             if (message.IsDeleted)
