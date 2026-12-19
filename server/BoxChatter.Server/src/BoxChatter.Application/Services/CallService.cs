@@ -34,6 +34,7 @@ namespace BoxChatter.Application.Services
         private readonly JwtSettings _jwtSettings;
         private readonly AiSettings _aiSettings;
         private readonly IWebPushService? _webPushService;
+        private readonly ICloudflareTurnClient? _cloudflareTurnClient;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CallService"/> class.
@@ -55,7 +56,8 @@ namespace BoxChatter.Application.Services
             IOptions<CallSettings> callSettings,
             IOptions<JwtSettings> jwtSettings,
             IOptions<AiSettings>? aiSettings = null,
-            IWebPushService? webPushService = null)
+            IWebPushService? webPushService = null,
+            ICloudflareTurnClient? cloudflareTurnClient = null)
         {
             _callRepository = callRepository;
             _conversationRepository = conversationRepository;
@@ -74,6 +76,28 @@ namespace BoxChatter.Application.Services
             _jwtSettings = jwtSettings.Value;
             _aiSettings = aiSettings?.Value ?? new AiSettings();
             _webPushService = webPushService;
+            _cloudflareTurnClient = cloudflareTurnClient;
+        }
+
+        /// <inheritdoc />
+        public async Task<IceServersResponse> GetIceServersAsync(
+            Guid currentUserId,
+            CancellationToken cancellationToken = default)
+        {
+            if (_cloudflareTurnClient?.IsConfigured == true)
+            {
+                var ttlSeconds = Math.Clamp(_callSettings.TurnCredentialTtlSeconds, 60, 172_800);
+                var cloudflareResponse = await _cloudflareTurnClient.GenerateIceServersAsync(
+                    currentUserId,
+                    ttlSeconds,
+                    cancellationToken);
+                if (cloudflareResponse is not null && cloudflareResponse.IceServers.Count > 0)
+                {
+                    return cloudflareResponse;
+                }
+            }
+
+            return GetIceServers(currentUserId);
         }
 
         /// <inheritdoc />

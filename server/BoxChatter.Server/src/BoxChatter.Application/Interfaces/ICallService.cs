@@ -14,6 +14,11 @@ namespace BoxChatter.Application.Interfaces
         IceServersResponse GetIceServers(Guid currentUserId);
 
         /// <summary>
+        /// Generates STUN/TURN ICE server configuration asynchronously, preferring Cloudflare Realtime TURN when configured.
+        /// </summary>
+        Task<IceServersResponse> GetIceServersAsync(Guid currentUserId, CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Retrieves a call session for an authorized caller or callee.
         /// </summary>
         Task<CallSessionResponse> GetCallByIdAsync(Guid currentUserId, Guid callId, CancellationToken cancellationToken = default);

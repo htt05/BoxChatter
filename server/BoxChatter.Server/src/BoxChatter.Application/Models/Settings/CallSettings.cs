@@ -45,6 +45,16 @@ namespace BoxChatter.Application.Models.Settings
         public string TurnStaticCredential { get; set; } = string.Empty;
 
         /// <summary>
+        /// Gets or sets the Cloudflare Realtime TURN Key ID for dynamic short-lived ICE server generation.
+        /// </summary>
+        public string CloudflareTurnKeyId { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the Cloudflare Realtime TURN API token used to sign credential requests server-side.
+        /// </summary>
+        public string CloudflareTurnApiToken { get; set; } = string.Empty;
+
+        /// <summary>
         /// Gets or sets the lifetime in seconds for generated TURN REST API credentials.
         /// </summary>
         public int TurnCredentialTtlSeconds { get; set; } = 3600;

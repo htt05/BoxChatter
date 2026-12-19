@@ -43,7 +43,8 @@ namespace BoxChatter.Tests.Services
             AppDbContext db,
             ICallTracker? callTracker = null,
             CallSettings? callSettings = null,
-            AiSettings? aiSettings = null)
+            AiSettings? aiSettings = null,
+            ICloudflareTurnClient? cloudflareTurnClient = null)
         {
             var settings = callSettings ?? new CallSettings
             {
@@ -71,7 +72,8 @@ namespace BoxChatter.Tests.Services
                 Options.Create(settings),
                 Options.Create(new JwtSettings { SecretKey = JwtSecret }),
                 Options.Create(aiSettings ?? new AiSettings()),
-                _webPushMock.Object);
+                _webPushMock.Object,
+                cloudflareTurnClient);
         }
 
         private static async Task<(User Caller, User Callee, Conversation Conversation)> SeedDirectFriendsAsync(AppDbContext db)
@@ -282,6 +284,61 @@ namespace BoxChatter.Tests.Services
             // Assert
             rejected.Status.Should().Be(CallStatus.Rejected);
             rejected.EndReason.Should().Be(CallEndReason.CalleeRejected);
+        }
+
+        [Fact]
+        public async Task GetIceServersAsync_WhenCloudflareTurnConfigured_ReturnsCloudflareServers()
+        {
+            // Arrange
+            await using var db = CreateInMemoryContext();
+            var cfMock = new Mock<ICloudflareTurnClient>();
+            cfMock.SetupGet(c => c.IsConfigured).Returns(true);
+            cfMock
+                .Setup(c => c.GenerateIceServersAsync(It.IsAny<Guid>(), 3600, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new BoxChatter.Application.Models.Responses.IceServersResponse
+                {
+                    TtlSeconds = 3600,
+                    IceServers =
+                    [
+                        new BoxChatter.Application.Models.Responses.IceServerItemResponse
+                        {
+                            Urls = ["turn:turn.cloudflare.com:3478?transport=udp"],
+                            Username = "cf-user",
+                            Credential = "cf-pass"
+                        }
+                    ]
+                });
+
+            var sut = CreateService(db, cloudflareTurnClient: cfMock.Object);
+
+            // Act
+            var response = await sut.GetIceServersAsync(Guid.NewGuid());
+
+            // Assert
+            response.IceServers.Should().HaveCount(1);
+            response.IceServers[0].Urls.Should().Contain("turn:turn.cloudflare.com:3478?transport=udp");
+            response.IceServers[0].Username.Should().Be("cf-user");
+        }
+
+        [Fact]
+        public async Task GetIceServersAsync_WhenCloudflareTurnReturnsNull_FallsBackToConfiguredServers()
+        {
+            // Arrange
+            await using var db = CreateInMemoryContext();
+            var cfMock = new Mock<ICloudflareTurnClient>();
+            cfMock.SetupGet(c => c.IsConfigured).Returns(true);
+            cfMock
+                .Setup(c => c.GenerateIceServersAsync(It.IsAny<Guid>(), 3600, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((BoxChatter.Application.Models.Responses.IceServersResponse?)null);
+
+            var sut = CreateService(db, cloudflareTurnClient: cfMock.Object);
+
+            // Act
+            var response = await sut.GetIceServersAsync(Guid.NewGuid());
+
+            // Assert
+            response.IceServers.Should().HaveCount(2);
+            response.IceServers.Last().Urls.Should().Contain("turn:turn.example.com:3478?transport=udp");
         }
     }
 }

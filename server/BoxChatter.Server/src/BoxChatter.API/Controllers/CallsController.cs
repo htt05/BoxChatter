@@ -31,10 +31,10 @@ namespace BoxChatter.API.Controllers
         [HttpGet("ice-servers")]
         [Authorize]
         [ProducesResponseType(typeof(IceServersResponse), StatusCodes.Status200OK)]
-        public ActionResult<IceServersResponse> GetIceServers()
+        public async Task<ActionResult<IceServersResponse>> GetIceServers(CancellationToken cancellationToken)
         {
             var userId = User.GetCurrentUserId();
-            var response = _callService.GetIceServers(userId);
+            var response = await _callService.GetIceServersAsync(userId, cancellationToken);
             return Ok(response);
         }
 
