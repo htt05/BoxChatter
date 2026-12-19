@@ -24,6 +24,58 @@ namespace BoxChatter.Infrastructure.Migrations
             MySqlModelBuilderExtensions.UseGuidCollation(modelBuilder, "ascii_bin");
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Call", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("AnsweredAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("CalleeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CallerId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("DurationSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("EndReason")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CalleeId")
+                        .HasDatabaseName("IX_Calls_CalleeId");
+
+                    b.HasIndex("CallerId")
+                        .HasDatabaseName("IX_Calls_CallerId");
+
+                    b.HasIndex("ConversationId", "StartedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_Calls_ConversationId_StartedAt");
+
+                    b.ToTable("Calls", (string)null);
+                });
+
             modelBuilder.Entity("BoxChatter.Domain.Entities.Comment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -196,6 +248,9 @@ namespace BoxChatter.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("CallId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("Content")
                         .HasColumnType("longtext");
 
@@ -231,6 +286,9 @@ namespace BoxChatter.Infrastructure.Migrations
                         .HasColumnType("char(36)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CallId")
+                        .HasDatabaseName("IX_Messages_CallId");
 
                     b.HasIndex("ReplyToMessageId")
                         .HasDatabaseName("IX_Messages_ReplyToMessageId");
@@ -576,6 +634,33 @@ namespace BoxChatter.Infrastructure.Migrations
                     b.ToTable("UserPushSubscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("BoxChatter.Domain.Entities.Call", b =>
+                {
+                    b.HasOne("BoxChatter.Domain.Entities.User", "Callee")
+                        .WithMany()
+                        .HasForeignKey("CalleeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BoxChatter.Domain.Entities.User", "Caller")
+                        .WithMany()
+                        .HasForeignKey("CallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BoxChatter.Domain.Entities.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Callee");
+
+                    b.Navigation("Caller");
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("BoxChatter.Domain.Entities.Comment", b =>
                 {
                     b.HasOne("BoxChatter.Domain.Entities.Comment", "ParentComment")
@@ -659,6 +744,11 @@ namespace BoxChatter.Infrastructure.Migrations
 
             modelBuilder.Entity("BoxChatter.Domain.Entities.Message", b =>
                 {
+                    b.HasOne("BoxChatter.Domain.Entities.Call", "Call")
+                        .WithMany()
+                        .HasForeignKey("CallId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("BoxChatter.Domain.Entities.Conversation", "Conversation")
                         .WithMany("Messages")
                         .HasForeignKey("ConversationId")
@@ -675,6 +765,8 @@ namespace BoxChatter.Infrastructure.Migrations
                         .HasForeignKey("SenderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Call");
 
                     b.Navigation("Conversation");
 

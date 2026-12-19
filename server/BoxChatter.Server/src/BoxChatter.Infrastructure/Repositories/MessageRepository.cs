@@ -105,6 +105,17 @@ namespace BoxChatter.Infrastructure.Repositories
                         MediaUrl = m.ReplyToMessage.IsDeleted ? null : m.ReplyToMessage.MediaUrl,
                         MessageType = m.ReplyToMessage.MessageType,
                         IsDeleted = m.ReplyToMessage.IsDeleted
+                    },
+                Call = m.Call == null
+                    ? null
+                    : new CallMessageSummaryResponse
+                    {
+                        CallId = m.Call.Id,
+                        CallerId = m.Call.CallerId,
+                        CalleeId = m.Call.CalleeId,
+                        Status = m.Call.Status,
+                        EndReason = m.Call.EndReason,
+                        DurationSeconds = m.Call.DurationSeconds
                     }
             });
         }

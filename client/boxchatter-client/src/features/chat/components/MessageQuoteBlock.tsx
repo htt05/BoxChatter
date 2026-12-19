@@ -2,6 +2,7 @@ import { Box, Group, Image, Text } from '@mantine/core';
 import { FileText, Reply } from 'lucide-react';
 import classes from '@/features/chat/components/Chat.module.css';
 import type { ReplyMessageSummary } from '@/types/chat';
+import { getOptimizedImageUrl, IMAGE_WIDTH_PRESETS } from '@/utils/mediaUrl';
 
 interface MessageQuoteBlockProps {
   replyToMessage: ReplyMessageSummary;
@@ -51,12 +52,14 @@ export function MessageQuoteBlock({
         <Group gap="xs" wrap="nowrap" align="center">
           {replyToMessage.mediaUrl && (
             <Image
-              src={replyToMessage.mediaUrl}
+              src={getOptimizedImageUrl(replyToMessage.mediaUrl, IMAGE_WIDTH_PRESETS.thumbnail)}
               alt={replyToMessage.content || 'Hình ảnh được trích dẫn'}
               w={32}
               h={32}
               radius="xs"
               fit="cover"
+              loading="lazy"
+              decoding="async"
               style={{ flexShrink: 0 }}
             />
           )}

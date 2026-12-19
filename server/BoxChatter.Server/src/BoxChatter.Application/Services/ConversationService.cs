@@ -647,6 +647,7 @@ namespace BoxChatter.Application.Services
                 .ToList();
 
             var blockedByCounterpart = new Dictionary<Guid, bool>();
+            var acceptedCounterparts = new HashSet<Guid>();
             if (directCounterpartIds.Count > 0)
             {
                 var relationships = await _friendshipRepository.GetBetweenUserAndTargetsAsync(
@@ -654,10 +655,17 @@ namespace BoxChatter.Application.Services
                     directCounterpartIds,
                     cancellationToken) ?? Array.Empty<Friendship>();
 
-                foreach (var rel in relationships.Where(r => r.Status == FriendshipStatus.Blocked))
+                foreach (var rel in relationships)
                 {
                     var counterpartId = rel.RequesterId == viewerId ? rel.AddresseeId : rel.RequesterId;
-                    blockedByCounterpart[counterpartId] = rel.RequesterId == viewerId;
+                    if (rel.Status == FriendshipStatus.Blocked)
+                    {
+                        blockedByCounterpart[counterpartId] = rel.RequesterId == viewerId;
+                    }
+                    else if (rel.Status == FriendshipStatus.Accepted)
+                    {
+                        acceptedCounterparts.Add(counterpartId);
+                    }
                 }
             }
 
@@ -685,6 +693,7 @@ namespace BoxChatter.Application.Services
                 {
                     conversation.IsBlocked = true;
                     conversation.BlockedByMe = blockedByMe;
+                    conversation.CanVoiceCall = false;
                     conversation.IsOnline = false;
                     conversation.LastSeen = null;
                     counterpart.IsOnline = false;
@@ -694,8 +703,11 @@ namespace BoxChatter.Application.Services
 
                 conversation.IsBlocked = false;
                 conversation.BlockedByMe = false;
-                conversation.IsOnline = (counterpart?.IsBot ?? false) || (counterpart?.IsOnline ?? false);
                 conversation.IsBot = counterpart?.IsBot ?? false;
+                conversation.IsOnline = conversation.IsBot || (counterpart?.IsOnline ?? false);
+                conversation.CanVoiceCall = counterpart is not null
+                    && !conversation.IsBot
+                    && acceptedCounterparts.Contains(counterpart.UserId);
             }
         }
 

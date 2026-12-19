@@ -42,6 +42,11 @@ namespace BoxChatter.API.Extensions
         /// </summary>
         public const string PushSubscriptionPolicy = "push-subscription";
 
+        /// <summary>
+        /// The rate limit policy name applied to voice call push actions (20 requests per 1 minute).
+        /// </summary>
+        public const string CallActionPolicy = "call-action";
+
         private static readonly JsonSerializerOptions _jsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -81,6 +86,10 @@ namespace BoxChatter.API.Extensions
                 options.AddPolicy(
                     PushSubscriptionPolicy,
                     context => CreateUserOrIpFixedWindowLimiter(context, permitLimit: 30, window: TimeSpan.FromMinutes(1)));
+
+                options.AddPolicy(
+                    CallActionPolicy,
+                    context => CreateUserOrIpFixedWindowLimiter(context, permitLimit: 20, window: TimeSpan.FromMinutes(1)));
 
                 options.OnRejected = async (context, cancellationToken) =>
                 {

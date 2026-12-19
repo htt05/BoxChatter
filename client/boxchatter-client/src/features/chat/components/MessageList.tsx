@@ -9,7 +9,9 @@ import { MarkdownMessage } from '@/features/chat/components/MarkdownMessage';
 import { MessageBubble } from '@/features/chat/components/MessageBubble';
 import { ImageLightboxModal } from '@/features/profile/components/ImageLightboxModal';
 import { useChatStore } from '@/stores/useChatStore';
-import type { ConversationItem, MessageItem } from '@/types/chat';
+import type { ConversationItem, ConversationParticipant, MessageItem } from '@/types/chat';
+
+const EMPTY_SEEN_PARTICIPANTS: ConversationParticipant[] = [];
 
 interface MessageListProps {
   conversation: ConversationItem;
@@ -82,9 +84,18 @@ export function MessageList({
     threshold: 0.1,
   });
 
-  // Sort ascending (oldest top -> newest bottom)
+  // Sort ascending (oldest top -> newest bottom) and deduplicate by id to avoid duplicate React keys during realtime/pagination races.
   const orderedMessages = useMemo(() => {
-    return [...messages].reverse();
+    const seen = new Set<string>();
+    const unique: MessageItem[] = [];
+    for (const msg of messages) {
+      if (seen.has(msg.id)) {
+        continue;
+      }
+      seen.add(msg.id);
+      unique.push(msg);
+    }
+    return unique.reverse();
   }, [messages]);
 
   const seenMap = useMemo(() => {
@@ -135,6 +146,10 @@ export function MessageList({
       setHighlightedMessageId((current) => (current === targetMessageId ? null : current));
       highlightTimerRef.current = null;
     }, 1500);
+  }, []);
+
+  const handleOpenImage = useCallback((url: string, title?: string) => {
+    setLightboxImage({ url, title });
   }, []);
 
   const clearAutoScrollLock = useCallback(() => {
@@ -500,13 +515,13 @@ export function MessageList({
                 currentUserId={currentUserId}
                 isOwn={msg.sender.id === currentUserId}
                 isGroup={conversation.type === 'Group'}
-                seenByParticipants={seenMap.get(msg.id) ?? []}
+                seenByParticipants={seenMap.get(msg.id) ?? EMPTY_SEEN_PARTICIPANTS}
                 onRecall={onRecallMessage}
                 onReply={onReplyMessage}
                 onJumpToMessage={handleJumpToMessage}
                 isRecalling={recallingMessageId === msg.id}
                 isHighlighted={highlightedMessageId === msg.id}
-                onOpenImage={(url, title) => setLightboxImage({ url, title })}
+                onOpenImage={handleOpenImage}
               />
             ))}
 

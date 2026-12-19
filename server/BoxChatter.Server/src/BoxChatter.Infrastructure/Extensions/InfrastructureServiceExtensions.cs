@@ -59,13 +59,22 @@ namespace BoxChatter.Infrastructure.Extensions
             services.AddScoped<ICommentRepository, CommentRepository>();
             services.AddScoped<IConversationRepository, ConversationRepository>();
             services.AddScoped<IMessageRepository, MessageRepository>();
+            services.AddScoped<ICallRepository, CallRepository>();
             services.AddScoped<INotificationRepository, NotificationRepository>();
             services.AddScoped<IUserPushSubscriptionRepository, UserPushSubscriptionRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             services.AddSingleton<IPresenceTracker, InMemoryPresenceTracker>();
+            services.AddSingleton<ICallTracker, InMemoryCallTracker>();
+            services.AddSingleton<ICallTimeoutScheduler, CallTimeoutScheduler>();
             services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
             services.AddSingleton<ITokenService, JwtTokenService>();
+
+            services.Configure<CallSettings>(configuration.GetSection(CallSettings.SectionName));
+            services.AddHttpClient<ICloudflareTurnClient, CloudflareTurnClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(5);
+            });
 
             services.AddMemoryCache();
             services.AddHttpClient();

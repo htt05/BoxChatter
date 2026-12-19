@@ -17,8 +17,8 @@ namespace BoxChatter.Application.Validators
             RuleFor(x => x.MessageType)
                 .IsInEnum()
                 .WithMessage("Invalid message type.")
-                .Must(type => type != MessageType.System)
-                .WithMessage("System messages cannot be created by clients.");
+                .Must(type => type != MessageType.System && type != MessageType.Call)
+                .WithMessage("System and call messages cannot be created by clients.");
 
             RuleFor(x => x.Content)
                 .MaximumLength(5000)

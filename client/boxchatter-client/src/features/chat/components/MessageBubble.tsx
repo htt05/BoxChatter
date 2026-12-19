@@ -1,12 +1,15 @@
+import { memo, useRef, useState, type TouchEvent } from 'react';
 import { ActionIcon, Avatar, Box, Group, Image, Menu, Stack, Text, Tooltip } from '@mantine/core';
 import { Download, FileText, MoreHorizontal, Reply, Trash2 } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { CallMessageCard } from '@/features/call/components/CallMessageCard';
 import classes from '@/features/chat/components/Chat.module.css';
 import { MarkdownMessage } from '@/features/chat/components/MarkdownMessage';
 import { MessageQuoteBlock } from '@/features/chat/components/MessageQuoteBlock';
 import { formatMessageTime } from '@/features/chat/utils/chatHelpers';
 import { useIsMobile } from '@/hooks/useResponsive';
 import type { ConversationParticipant, MessageItem } from '@/types/chat';
+import { getOptimizedImageUrl, IMAGE_WIDTH_PRESETS } from '@/utils/mediaUrl';
 
 interface MessageBubbleProps {
   message: MessageItem;
@@ -22,7 +25,10 @@ interface MessageBubbleProps {
   isHighlighted?: boolean;
 }
 
-export function MessageBubble({
+const SWIPE_TRIGGER_PX = 48;
+const SWIPE_MAX_PX = 68;
+
+export const MessageBubble = memo(function MessageBubble({
   message,
   currentUserId,
   isOwn,
@@ -36,6 +42,82 @@ export function MessageBubble({
   isHighlighted = false,
 }: MessageBubbleProps) {
   const isMobile = useIsMobile();
+  const [swipeOffset, setSwipeOffset] = useState(0);
+  const [isSwiping, setIsSwiping] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number; locked: 'x' | 'y' | null } | null>(null);
+  const hasTriggeredHapticRef = useRef(false);
+
+  const canSwipeReply = !message.isDeleted && message.messageType !== 'System' && message.messageType !== 'Call';
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (!canSwipeReply || event.touches.length !== 1) {
+      return;
+    }
+    const touch = event.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, locked: null };
+    hasTriggeredHapticRef.current = false;
+  };
+
+  const handleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    if (!start || !canSwipeReply || event.touches.length !== 1) {
+      return;
+    }
+    const touch = event.touches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+
+    if (start.locked === null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+        return;
+      }
+      start.locked = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+
+    if (start.locked !== 'x') {
+      return;
+    }
+
+    // Incoming swipes right (+dx), outgoing swipes left (-dx).
+    const directionalDelta = isOwn ? -dx : dx;
+    if (directionalDelta <= 0) {
+      setSwipeOffset(0);
+      setIsSwiping(false);
+      return;
+    }
+
+    const clamped = Math.min(SWIPE_MAX_PX, directionalDelta);
+    setIsSwiping(true);
+    setSwipeOffset(isOwn ? -clamped : clamped);
+
+    if (clamped >= SWIPE_TRIGGER_PX && !hasTriggeredHapticRef.current) {
+      hasTriggeredHapticRef.current = true;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(10);
+        } catch {
+          // Ignore vibrate restrictions.
+        }
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start) {
+      return;
+    }
+
+    const shouldReply = Math.abs(swipeOffset) >= SWIPE_TRIGGER_PX;
+    setIsSwiping(false);
+    setSwipeOffset(0);
+    hasTriggeredHapticRef.current = false;
+
+    if (shouldReply && canSwipeReply) {
+      onReply(message);
+    }
+  };
 
   if (message.messageType === 'System') {
     return (
@@ -57,6 +139,35 @@ export function MessageBubble({
     );
   }
 
+  if (message.messageType === 'Call' && message.call) {
+    return (
+      <Box
+        data-message-id={message.id}
+        className={`${classes.messageRow} ${
+          isOwn ? classes.messageRowOutgoing : classes.messageRowIncoming
+        } ${isHighlighted ? classes.messageHighlight : ''}`}
+      >
+        {!isOwn && (
+          <UserAvatar
+            src={message.sender.avatarUrl}
+            name={message.sender.fullName}
+            size={28}
+          />
+        )}
+        <Stack gap={2} align={isOwn ? 'flex-end' : 'flex-start'} style={{ minWidth: 0 }}>
+          <CallMessageCard
+            conversationId={message.conversationId}
+            currentUserId={currentUserId}
+            call={message.call}
+          />
+          <Text size="xs" c="dimmed" px={4}>
+            {formatMessageTime(message.createdAt)}
+          </Text>
+        </Stack>
+      </Box>
+    );
+  }
+
   const renderContent = () => {
     if (message.isDeleted) {
       return (
@@ -67,12 +178,21 @@ export function MessageBubble({
     }
 
     if (message.messageType === 'Image' && message.mediaUrl) {
+      const bubbleSrc = getOptimizedImageUrl(message.mediaUrl, IMAGE_WIDTH_PRESETS.chatBubble);
+      const lightboxSrc = getOptimizedImageUrl(message.mediaUrl, IMAGE_WIDTH_PRESETS.lightbox);
       return (
         <Box
           className={classes.msgImageCard}
-          onClick={() => onOpenImage(message.mediaUrl!, message.sender.fullName)}
+          onClick={() => onOpenImage(lightboxSrc, message.sender.fullName)}
         >
-          <Image src={message.mediaUrl} alt={message.content || 'Ảnh đính kèm'} mah={200} fit="cover" />
+          <Image
+            src={bubbleSrc}
+            alt={message.content || 'Ảnh đính kèm'}
+            mah={200}
+            fit="cover"
+            loading="lazy"
+            decoding="async"
+          />
           {message.content && (
             <Text size="xs" px={10} py={6} className={isOwn ? undefined : undefined}>
               {message.content}
@@ -127,13 +247,38 @@ export function MessageBubble({
     );
   };
 
+  const swipeProgress = Math.min(1, Math.abs(swipeOffset) / SWIPE_TRIGGER_PX);
+
   return (
     <Box
       data-message-id={message.id}
       className={`${classes.messageRow} ${
         isOwn ? classes.messageRowOutgoing : classes.messageRowIncoming
       } ${isHighlighted ? classes.messageHighlight : ''}`}
+      style={{
+        transform: swipeOffset !== 0 ? `translateX(${swipeOffset}px)` : undefined,
+        transition: isSwiping ? 'none' : 'transform 180ms ease-out',
+      }}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
     >
+      {swipeOffset !== 0 && (
+        <Box
+          className={`${classes.swipeReplyIndicator} ${
+            isOwn ? classes.swipeReplyIndicatorOutgoing : classes.swipeReplyIndicatorIncoming
+          }`}
+          style={{
+            opacity: swipeProgress,
+            transform: `translateY(-50%) scale(${0.75 + swipeProgress * 0.25})`,
+          }}
+          aria-hidden="true"
+        >
+          <Reply size={15} />
+        </Box>
+      )}
+
       {!isOwn && (
         <UserAvatar
           src={message.sender.avatarUrl}
@@ -163,32 +308,33 @@ export function MessageBubble({
 
           {!message.isDeleted && (
             <Group gap={2} wrap="nowrap" className={classes.messageActions}>
-              <Tooltip label="Trả lời tin nhắn">
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
-                  size={isMobile ? 40 : 'sm'}
-                  onClick={() => onReply(message)}
-                  aria-label="Trả lời tin nhắn"
-                >
-                  <Reply size={15} />
-                </ActionIcon>
-              </Tooltip>
-
-              {isOwn && (
-                <Menu position="top-end" withinPortal>
-                  <Menu.Target>
-                    <ActionIcon
-                      variant="subtle"
-                      color="gray"
-                      size={isMobile ? 40 : 'sm'}
-                      loading={isRecalling}
-                      aria-label="Tùy chọn tin nhắn"
-                    >
-                      <MoreHorizontal size={15} />
-                    </ActionIcon>
-                  </Menu.Target>
-                  <Menu.Dropdown>
+              <Menu
+                position={isOwn ? 'left' : 'right'}
+                offset={6}
+                withinPortal={false}
+                zIndex={20}
+                shadow="md"
+                middlewares={{ flip: true, shift: { padding: 8 } }}
+              >
+                <Menu.Target>
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size={isMobile ? 36 : 'sm'}
+                    loading={isRecalling}
+                    aria-label="Tùy chọn tin nhắn"
+                  >
+                    <MoreHorizontal size={16} />
+                  </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown style={{ whiteSpace: 'nowrap' }}>
+                  <Menu.Item
+                    leftSection={<Reply size={14} />}
+                    onClick={() => onReply(message)}
+                  >
+                    Trả lời tin nhắn
+                  </Menu.Item>
+                  {isOwn && (
                     <Menu.Item
                       color="red"
                       leftSection={<Trash2 size={14} />}
@@ -196,9 +342,9 @@ export function MessageBubble({
                     >
                       Thu hồi tin nhắn
                     </Menu.Item>
-                  </Menu.Dropdown>
-                </Menu>
-              )}
+                  )}
+                </Menu.Dropdown>
+              </Menu>
             </Group>
           )}
         </Box>
@@ -232,4 +378,4 @@ export function MessageBubble({
       </Stack>
     </Box>
   );
-}
+});
