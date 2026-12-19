@@ -71,6 +71,10 @@ namespace BoxChatter.Infrastructure.Extensions
             services.AddSingleton<ITokenService, JwtTokenService>();
 
             services.Configure<CallSettings>(configuration.GetSection(CallSettings.SectionName));
+            services.AddHttpClient<ICloudflareTurnClient, CloudflareTurnClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(5);
+            });
 
             services.AddMemoryCache();
             services.AddHttpClient();
