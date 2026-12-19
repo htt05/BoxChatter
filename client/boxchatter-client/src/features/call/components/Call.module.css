@@ -1,0 +1,140 @@
+.overlayBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--mantine-spacing-md);
+  background: color-mix(in srgb, var(--mantine-color-dark-9) 62%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.callCard {
+  width: 100%;
+  max-width: 360px;
+  padding: 28px 24px;
+  border-radius: var(--mantine-radius-xl);
+  background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));
+  border: 1px solid var(--mantine-color-default-border);
+  box-shadow: var(--mantine-shadow-xl);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mantine-spacing-lg);
+}
+
+.avatarRing {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 26px 0;
+}
+
+.avatarRingPulse::before,
+.avatarRingPulse::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 2px solid var(--mantine-color-green-5);
+  animation: callPulse 1.8s ease-out infinite;
+  pointer-events: none;
+}
+
+.avatarRingPulse::after {
+  animation-delay: 0.9s;
+}
+
+@keyframes callPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.32);
+    opacity: 0;
+  }
+}
+
+.actionButton {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+
+.miniBar {
+  position: fixed;
+  bottom: 18px;
+  left: 18px;
+  z-index: 390;
+  min-width: 280px;
+  max-width: min(360px, calc(100vw - 36px));
+  padding: 8px 14px;
+  border-radius: var(--mantine-radius-xl);
+  background: light-dark(var(--mantine-color-dark-7), var(--mantine-color-dark-6));
+  color: var(--mantine-color-white);
+  border: 1px solid var(--mantine-color-dark-4);
+  box-shadow: var(--mantine-shadow-lg);
+  cursor: pointer;
+}
+
+.callMessageCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 210px;
+  max-width: 280px;
+  padding: 10px 12px;
+  border-radius: var(--mantine-radius-lg);
+  border: 1px solid var(--mantine-color-default-border);
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+}
+
+.callMessageIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+@media (max-width: 48em) {
+  .overlayBackdrop {
+    padding: 0;
+  }
+
+  .callCard {
+    max-width: 100%;
+    height: 100%;
+    border-radius: 0;
+    border: none;
+    justify-content: space-between;
+    padding: 64px 24px 48px;
+  }
+
+  .miniBar {
+    top: 60px;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    height: 52px;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+  }
+
+  .miniBar > div {
+    width: 100%;
+  }
+}

@@ -31,6 +31,11 @@ namespace BoxChatter.Domain.Enums
         /// <summary>
         /// A user replied to one of the recipient's comments.
         /// </summary>
-        CommentReply = 4
+        CommentReply = 4,
+
+        /// <summary>
+        /// A friend's voice call was missed by the recipient.
+        /// </summary>
+        MissedCall = 5
     }
 }

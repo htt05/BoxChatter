@@ -79,6 +79,11 @@ namespace BoxChatter.Infrastructure.Data
         public DbSet<UserPushSubscription> UserPushSubscriptions => Set<UserPushSubscription>();
 
         /// <summary>
+        /// Gets or sets the voice calls table.
+        /// </summary>
+        public DbSet<Call> Calls => Set<Call>();
+
+        /// <summary>
         /// Configures entity mappings by scanning the Infrastructure assembly for configurations.
         /// </summary>
         /// <param name="modelBuilder">The builder used to construct the EF Core model.</param>

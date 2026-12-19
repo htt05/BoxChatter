@@ -2,7 +2,7 @@ export type ConversationType = 'Direct' | 'Group';
 
 export type ParticipantRole = 'Member' | 'Admin';
 
-export type MessageType = 'Text' | 'Image' | 'File' | 'System';
+export type MessageType = 'Text' | 'Image' | 'File' | 'System' | 'Call';
 
 export interface ConversationParticipant {
   userId: string;
@@ -41,6 +41,7 @@ export interface ConversationItem {
   lastSeen?: string | null;
   isBlocked?: boolean;
   blockedByMe?: boolean;
+  canVoiceCall?: boolean;
   unreadCount: number;
   updatedAt: string;
   lastMessage?: MessageSummary | null;
@@ -94,6 +95,7 @@ export interface MessageItem {
   deletedAt?: string | null;
   createdAt: string;
   replyToMessage?: ReplyMessageSummary | null;
+  call?: import('@/types/call').CallMessageSummary | null;
 }
 
 export interface CreateGroupConversationRequest {
