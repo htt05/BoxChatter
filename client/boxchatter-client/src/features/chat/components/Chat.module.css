@@ -397,6 +397,18 @@
     height: calc(var(--chat-vvh, 100dvh) - 60px - var(--mini-call-offset, 0px));
   }
 
+  /* When the iOS soft keyboard is open inside a thread, pin the shell to the exact
+     visualViewport rectangle so ChatInput sits flush above the keyboard with zero gap. */
+  :global(html[data-chat-keyboard-open='true']) .messengerShell {
+    position: fixed;
+    top: calc(var(--chat-vv-top, 0px) + var(--mini-call-offset, 0px));
+    left: 0;
+    right: 0;
+    margin-top: 0;
+    height: calc(var(--chat-vvh, 100dvh) - var(--mini-call-offset, 0px));
+    z-index: 150;
+  }
+
   .messengerShellWithBottomNav {
     height: calc(
       var(--chat-vvh, 100dvh) - 60px - 56px - var(--mini-call-offset, 0px) - env(safe-area-inset-bottom)
