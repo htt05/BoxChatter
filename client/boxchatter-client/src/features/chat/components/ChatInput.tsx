@@ -74,6 +74,9 @@ export function ChatInput({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const imeResetInputRef = useRef<HTMLInputElement | null>(null);
+  const imeRefocusRafRef = useRef<number | null>(null);
+  const lastSubmittedTextRef = useRef<string>('');
   const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
   const typingTimeoutRef = useRef<number | null>(null);
   const typingHeartbeatRef = useRef<number | null>(null);
@@ -179,6 +182,10 @@ export function ChatInput({
 
   useEffect(() => {
     return () => {
+      if (imeRefocusRafRef.current !== null) {
+        window.cancelAnimationFrame(imeRefocusRafRef.current);
+        imeRefocusRafRef.current = null;
+      }
       uploadTokenRef.current += 1;
       uploadAbortRef.current?.abort();
       uploadAbortRef.current = null;
@@ -357,26 +364,44 @@ export function ChatInput({
       return;
     }
 
-    el.focus({ preventScroll: true });
-    if (shouldInsertNewlineOnEnter) {
-      // On iOS Safari, natively deleting via execCommand forces UIKit to flush the active
-      // Vietnamese Telex IME buffer and re-enable auto-capitalization without closing the keyboard.
-      try {
-        el.setSelectionRange(0, el.value.length);
-        if (typeof document.execCommand === 'function') {
-          document.execCommand('delete', false);
-        }
-      } catch {
-        // Ignore unsupported execCommand failures and fall through to direct clear.
-      }
-    }
-
     el.value = '';
     try {
       el.setSelectionRange(0, 0);
     } catch {
       // Ignore selection range errors on detached elements.
     }
+
+    if (shouldInsertNewlineOnEnter) {
+      const imeResetEl = imeResetInputRef.current;
+      if (imeResetEl && !disabled) {
+        // Transfer first-responder for one frame through a hidden editable input inside the
+        // user gesture. This forces iOS UIKit to tear down the stale Vietnamese Telex IME and
+        // Shift/auto-capitalize session without collapsing the software keyboard.
+        imeResetEl.focus({ preventScroll: true });
+        if (imeRefocusRafRef.current !== null) {
+          window.cancelAnimationFrame(imeRefocusRafRef.current);
+        }
+        imeRefocusRafRef.current = window.requestAnimationFrame(() => {
+          imeRefocusRafRef.current = null;
+          const active = document.activeElement;
+          if (
+            textareaRef.current &&
+            !disabled &&
+            (active === imeResetEl || !active || active === document.body)
+          ) {
+            textareaRef.current.focus({ preventScroll: true });
+            try {
+              textareaRef.current.setSelectionRange(0, 0);
+            } catch {
+              // Ignore selection range errors on detached elements.
+            }
+          }
+        });
+        return;
+      }
+    }
+
+    refocusTextarea();
   };
 
   const handleSubmit = async () => {
@@ -392,11 +417,10 @@ export function ChatInput({
       return;
     }
 
-    // Keep focus on the textarea synchronously within the tap/click gesture so mobile soft keyboards stay open.
-    refocusTextarea();
     if (isAiConversation) {
       isSubmittingRef.current = true;
     }
+    lastSubmittedTextRef.current = currentText;
     suppressCompositionUntilRef.current = isComposingRef.current ? Date.now() + 150 : 0;
     isComposingRef.current = false;
     const submitEpoch = ++submitEpochRef.current;
@@ -586,6 +610,31 @@ export function ChatInput({
       )}
 
       <input
+        id={`chat-ime-reset-${conversationId}`}
+        name="chatImeReset"
+        ref={imeResetInputRef}
+        type="text"
+        tabIndex={-1}
+        aria-hidden="true"
+        autoCapitalize="sentences"
+        autoCorrect="on"
+        spellCheck
+        enterKeyHint="enter"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: 1,
+          height: 1,
+          opacity: 0,
+          fontSize: 16,
+          padding: 0,
+          border: 0,
+          pointerEvents: 'none',
+        }}
+      />
+
+      <input
         id={`chat-media-upload-${conversationId}`}
         name="chatMediaUpload"
         ref={fileInputRef}
@@ -654,7 +703,11 @@ export function ChatInput({
           }}
           onCompositionEnd={(event) => {
             isComposingRef.current = false;
-            if (Date.now() <= suppressCompositionUntilRef.current) {
+            const committedValue = event.currentTarget.value;
+            if (
+              Date.now() <= suppressCompositionUntilRef.current &&
+              committedValue === lastSubmittedTextRef.current
+            ) {
               suppressCompositionUntilRef.current = 0;
               event.currentTarget.value = '';
               setText('');
@@ -662,7 +715,7 @@ export function ChatInput({
               return;
             }
             suppressCompositionUntilRef.current = 0;
-            handleTextChange(event.currentTarget.value);
+            handleTextChange(committedValue);
           }}
           onChange={(event) => handleTextChange(event.currentTarget.value)}
           onKeyDown={handleKeyDown}
