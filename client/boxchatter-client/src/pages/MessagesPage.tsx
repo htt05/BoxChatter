@@ -60,42 +60,74 @@ export function MessagesPage() {
     };
   }, [isMobileThreadVisible, setGlobalMobileThreadOpen]);
 
-  // Keep /messages pinned cleanly above the iOS Safari / mobile soft keyboard using visualViewport.
+  // Keep /messages pinned cleanly inside the iOS Safari / mobile visualViewport so the
+  // composer never double-shifts above the soft keyboard when iOS scrolls vv.offsetTop.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.visualViewport) {
       return;
     }
 
     const vv = window.visualViewport;
-    const syncViewportHeight = () => {
+    let rafId: number | null = null;
+
+    const applyViewportMetrics = () => {
+      rafId = null;
       const root = document.documentElement;
-      if (window.innerWidth < 768) {
-        const height = Math.round(vv.height);
-        const keyboardOpen = window.innerHeight - height > 120;
-        root.style.setProperty('--chat-vvh', `${height}px`);
-        root.style.setProperty(
-          '--chat-composer-pb',
-          keyboardOpen ? '8px' : 'max(10px, env(safe-area-inset-bottom))',
-        );
-      } else {
+      if (window.innerWidth >= 768) {
         root.style.removeProperty('--chat-vvh');
+        root.style.removeProperty('--chat-vv-top');
         root.style.removeProperty('--chat-composer-pb');
+        delete root.dataset.chatKeyboardOpen;
+        return;
+      }
+
+      const height = Math.round(vv.height);
+      const offsetTop = Math.max(0, Math.round(vv.offsetTop));
+      const keyboardOpen = window.innerHeight - height > 120;
+
+      root.style.setProperty('--chat-vvh', `${height}px`);
+      root.style.setProperty('--chat-vv-top', `${offsetTop}px`);
+      root.style.setProperty(
+        '--chat-composer-pb',
+        keyboardOpen ? '8px' : 'max(10px, env(safe-area-inset-bottom))',
+      );
+
+      if (keyboardOpen && isMobileThreadVisible) {
+        root.dataset.chatKeyboardOpen = 'true';
+        if (window.scrollY !== 0) {
+          window.scrollTo(0, 0);
+        }
+      } else {
+        delete root.dataset.chatKeyboardOpen;
       }
     };
 
-    syncViewportHeight();
+    const syncViewportHeight = () => {
+      if (rafId !== null) {
+        return;
+      }
+      rafId = window.requestAnimationFrame(applyViewportMetrics);
+    };
+
+    applyViewportMetrics();
     vv.addEventListener('resize', syncViewportHeight);
     vv.addEventListener('scroll', syncViewportHeight);
     window.addEventListener('orientationchange', syncViewportHeight);
 
     return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
       vv.removeEventListener('resize', syncViewportHeight);
       vv.removeEventListener('scroll', syncViewportHeight);
       window.removeEventListener('orientationchange', syncViewportHeight);
-      document.documentElement.style.removeProperty('--chat-vvh');
-      document.documentElement.style.removeProperty('--chat-composer-pb');
+      const root = document.documentElement;
+      root.style.removeProperty('--chat-vvh');
+      root.style.removeProperty('--chat-vv-top');
+      root.style.removeProperty('--chat-composer-pb');
+      delete root.dataset.chatKeyboardOpen;
     };
-  }, []);
+  }, [isMobileThreadVisible]);
 
   const handleSelectConversation = (conversationId: string) => {
     setActiveConversation(conversationId);
