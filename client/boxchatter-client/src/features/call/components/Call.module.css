@@ -137,9 +137,4 @@
   .miniBar > div {
     width: 100%;
   }
-
-  :global(html[data-chat-keyboard-open='true']) .miniBar {
-    top: var(--chat-vv-top, 0px);
-    z-index: 160;
-  }
 }
