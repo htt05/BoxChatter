@@ -83,7 +83,7 @@ export function ChatInput({
   const prevReplyingIdRef = useRef<string | null>(null);
   const isSubmittingRef = useRef(false);
   const isComposingRef = useRef(false);
-  const suppressCompositionEndRef = useRef(false);
+  const suppressCompositionUntilRef = useRef(0);
   const submitEpochRef = useRef(0);
   const uploadAbortRef = useRef<AbortController | null>(null);
   const uploadTokenRef = useRef(0);
@@ -351,6 +351,34 @@ export function ChatInput({
     }
   };
 
+  const clearTextareaForIme = () => {
+    const el = textareaRef.current;
+    if (!el) {
+      return;
+    }
+
+    el.focus({ preventScroll: true });
+    if (shouldInsertNewlineOnEnter) {
+      // On iOS Safari, natively deleting via execCommand forces UIKit to flush the active
+      // Vietnamese Telex IME buffer and re-enable auto-capitalization without closing the keyboard.
+      try {
+        el.setSelectionRange(0, el.value.length);
+        if (typeof document.execCommand === 'function') {
+          document.execCommand('delete', false);
+        }
+      } catch {
+        // Ignore unsupported execCommand failures and fall through to direct clear.
+      }
+    }
+
+    el.value = '';
+    try {
+      el.setSelectionRange(0, 0);
+    } catch {
+      // Ignore selection range errors on detached elements.
+    }
+  };
+
   const handleSubmit = async () => {
     const currentText = textareaRef.current?.value ?? text;
     const trimmed = currentText.trim();
@@ -369,7 +397,7 @@ export function ChatInput({
     if (isAiConversation) {
       isSubmittingRef.current = true;
     }
-    suppressCompositionEndRef.current = isComposingRef.current;
+    suppressCompositionUntilRef.current = isComposingRef.current ? Date.now() + 150 : 0;
     isComposingRef.current = false;
     const submitEpoch = ++submitEpochRef.current;
     stopTyping();
@@ -396,9 +424,7 @@ export function ChatInput({
             ...(replyToMessageId ? { replyToMessageId } : {}),
           };
 
-    if (textareaRef.current) {
-      textareaRef.current.value = '';
-    }
+    clearTextareaForIme();
     setText('');
     if (readyAttachment) {
       previewUrlRef.current = null;
@@ -603,6 +629,9 @@ export function ChatInput({
           maxRows={4}
           maxLength={isAiConversation ? 2000 : 5000}
           enterKeyHint={shouldInsertNewlineOnEnter ? 'enter' : 'send'}
+          autoCapitalize="sentences"
+          autoCorrect="on"
+          spellCheck
           radius="xl"
           placeholder={
             disabled && blockedMessage
@@ -621,17 +650,18 @@ export function ChatInput({
           onBlur={syncSelection}
           onCompositionStart={() => {
             isComposingRef.current = true;
-            suppressCompositionEndRef.current = false;
+            suppressCompositionUntilRef.current = 0;
           }}
           onCompositionEnd={(event) => {
             isComposingRef.current = false;
-            if (suppressCompositionEndRef.current) {
-              suppressCompositionEndRef.current = false;
+            if (Date.now() <= suppressCompositionUntilRef.current) {
+              suppressCompositionUntilRef.current = 0;
               event.currentTarget.value = '';
               setText('');
               stopTyping();
               return;
             }
+            suppressCompositionUntilRef.current = 0;
             handleTextChange(event.currentTarget.value);
           }}
           onChange={(event) => handleTextChange(event.currentTarget.value)}
