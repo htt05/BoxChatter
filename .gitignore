@@ -37,6 +37,7 @@ requirements/
 templates/
 solutions/
 testing_results/
+reviews/
 DEPLOYMENT.md
 
 # Logs

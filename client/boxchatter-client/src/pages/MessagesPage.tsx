@@ -60,6 +60,25 @@ export function MessagesPage() {
     };
   }, [isMobileThreadVisible, setGlobalMobileThreadOpen]);
 
+  // Keep chat shell height aligned with visualViewport when iOS software keyboard opens/closes.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) {
+      return;
+    }
+
+    const vv = window.visualViewport;
+    const updateViewportHeight = () => {
+      document.documentElement.style.setProperty('--app-vvh', `${Math.round(vv.height)}px`);
+    };
+
+    updateViewportHeight();
+    vv.addEventListener('resize', updateViewportHeight);
+    return () => {
+      vv.removeEventListener('resize', updateViewportHeight);
+      document.documentElement.style.removeProperty('--app-vvh');
+    };
+  }, []);
+
   const handleSelectConversation = (conversationId: string) => {
     setActiveConversation(conversationId);
     if (queryConvId) {

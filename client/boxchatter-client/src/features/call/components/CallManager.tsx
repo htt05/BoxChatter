@@ -1,14 +1,25 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActiveCallOverlay } from '@/features/call/components/ActiveCallOverlay';
 import { IncomingCallBanner } from '@/features/call/components/IncomingCallBanner';
 import { IncomingCallModal } from '@/features/call/components/IncomingCallModal';
 import { MiniCallBar } from '@/features/call/components/MiniCallBar';
 import { useVoiceCall } from '@/features/call/hooks/useVoiceCall';
+import { unlockCallAudio } from '@/features/call/utils/callAudio';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useCallStore } from '@/stores/useCallStore';
 
 export function CallManager() {
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const handleUnlock = () => unlockCallAudio();
+    window.addEventListener('pointerdown', handleUnlock, { once: true, passive: true });
+    window.addEventListener('touchstart', handleUnlock, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('touchstart', handleUnlock);
+    };
+  }, []);
   const currentUserId = useAuthStore((state) => state.user?.id ?? '');
 
   const phase = useCallStore((state) => state.phase);

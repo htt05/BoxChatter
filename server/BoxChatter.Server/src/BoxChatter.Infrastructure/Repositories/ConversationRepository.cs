@@ -70,19 +70,21 @@ namespace BoxChatter.Infrastructure.Repositories
                             LastReadMessageId = p.LastReadMessageId,
                             LastReadAt = p.LastReadAt
                         })
-                        .ToList(),
-                    UnreadCount = c.Messages.Count(m =>
-                        m.SenderId != userId &&
-                        (c.Participants
-                            .Where(p => p.UserId == userId)
-                            .Select(p => p.LastReadAt)
-                            .FirstOrDefault() == null ||
-                         m.CreatedAt > c.Participants
-                            .Where(p => p.UserId == userId)
-                            .Select(p => p.LastReadAt)
-                            .FirstOrDefault()!.Value))
+                        .ToList()
                 })
                 .ToListAsync(cancellationToken);
+
+            if (conversations.Count == 0)
+            {
+                return Array.Empty<ConversationResponse>();
+            }
+
+            var conversationIds = conversations.Select(c => c.Id).ToList();
+            var unreadMap = await GetUnreadCountsAsync(userId, conversationIds, cancellationToken);
+            foreach (var conv in conversations)
+            {
+                conv.UnreadCount = unreadMap.GetValueOrDefault(conv.Id, 0);
+            }
 
             return conversations.Select(c => MapToResponse(c, userId)).ToList();
         }
@@ -132,21 +134,49 @@ namespace BoxChatter.Infrastructure.Repositories
                             LastReadMessageId = p.LastReadMessageId,
                             LastReadAt = p.LastReadAt
                         })
-                        .ToList(),
-                    UnreadCount = c.Messages.Count(m =>
-                        m.SenderId != viewerId &&
-                        (c.Participants
-                            .Where(p => p.UserId == viewerId)
-                            .Select(p => p.LastReadAt)
-                            .FirstOrDefault() == null ||
-                         m.CreatedAt > c.Participants
-                            .Where(p => p.UserId == viewerId)
-                            .Select(p => p.LastReadAt)
-                            .FirstOrDefault()!.Value))
+                        .ToList()
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            return projection is null ? null : MapToResponse(projection, viewerId);
+            if (projection is null)
+            {
+                return null;
+            }
+
+            var viewerLastReadAt = projection.Participants
+                .FirstOrDefault(p => p.UserId == viewerId)?.LastReadAt;
+            projection.UnreadCount = await _dbContext.Messages
+                .AsNoTracking()
+                .CountAsync(
+                    m => m.ConversationId == conversationId
+                        && m.SenderId != viewerId
+                        && (viewerLastReadAt == null || m.CreatedAt > viewerLastReadAt.Value),
+                    cancellationToken);
+
+            return MapToResponse(projection, viewerId);
+        }
+
+        private async Task<Dictionary<Guid, int>> GetUnreadCountsAsync(
+            Guid userId,
+            List<Guid> conversationIds,
+            CancellationToken cancellationToken)
+        {
+            var rows = await _dbContext.Messages
+                .AsNoTracking()
+                .Where(m => conversationIds.Contains(m.ConversationId) && m.SenderId != userId)
+                .Join(
+                    _dbContext.ConversationParticipants
+                        .AsNoTracking()
+                        .Where(p => p.UserId == userId && conversationIds.Contains(p.ConversationId)),
+                    m => m.ConversationId,
+                    p => p.ConversationId,
+                    (m, p) => new { m.ConversationId, m.CreatedAt, p.LastReadAt })
+                .Where(x => x.LastReadAt == null || x.CreatedAt > x.LastReadAt.Value)
+                .GroupBy(x => x.ConversationId)
+                .Select(g => new { ConversationId = g.Key, Count = g.Count() })
+                .ToListAsync(cancellationToken);
+
+            return rows.ToDictionary(r => r.ConversationId, r => r.Count);
         }
 
         /// <inheritdoc />

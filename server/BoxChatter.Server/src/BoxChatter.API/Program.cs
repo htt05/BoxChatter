@@ -6,6 +6,7 @@ using BoxChatter.API.Services;
 using BoxChatter.Application.Extensions;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Infrastructure.Extensions;
+using Microsoft.AspNetCore.ResponseCompression;
 using Serilog;
 
 namespace BoxChatter.API
@@ -30,6 +31,14 @@ namespace BoxChatter.API
             var localUploadsRoot = Path.Combine(webRootPath, "uploads");
             Directory.CreateDirectory(localUploadsRoot);
 
+            builder.Services.AddResponseCompression(options =>
+            {
+                options.EnableForHttps = true;
+                options.Providers.Add<BrotliCompressionProvider>();
+                options.Providers.Add<GzipCompressionProvider>();
+                options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+                    new[] { "application/json", "application/problem+json" });
+            });
             builder.Services.AddApplicationServices();
             builder.Services.AddInfrastructureServices(builder.Configuration, localUploadsRoot);
             builder.Services.AddForwardedHeadersConfiguration(builder.Configuration);
@@ -66,8 +75,18 @@ namespace BoxChatter.API
                 app.UseHttpsRedirection();
             }
 
+            app.UseResponseCompression();
             app.UseCors(CorsExtensions.DefaultCorsPolicyName);
-            app.UseStaticFiles();
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                OnPrepareResponse = ctx =>
+                {
+                    if (ctx.Context.Request.Path.StartsWithSegments("/uploads"))
+                    {
+                        ctx.Context.Response.Headers.CacheControl = "public, max-age=604800";
+                    }
+                }
+            });
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();

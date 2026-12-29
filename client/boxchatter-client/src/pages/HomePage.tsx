@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { CreatePostBox } from '@/features/feed/components/CreatePostBox';
 import { PostFeedList } from '@/features/feed/components/PostFeedList';
 import { useFeedPosts, useRefreshFeedPosts } from '@/features/feed/hooks/usePosts';
+import { isStandalonePwa } from '@/features/notifications/utils/browserNotification';
 import { useFeedStore } from '@/stores/useFeedStore';
 
 const PULL_REFRESH_THRESHOLD = 56;
@@ -26,6 +27,7 @@ export function HomePage() {
 
   const [pullDistance, setPullDistance] = useState(0);
   const pullDistanceRef = useRef(0);
+  const feedContainerRef = useRef<HTMLDivElement | null>(null);
   const isRefreshingRef = useRef(isRefreshing);
   const isRestoringScrollRef = useRef(false);
   const isMountedRef = useRef(true);
@@ -136,8 +138,13 @@ export function HomePage() {
     };
   }, []);
 
-  // Pull-to-refresh at the top of the Feed page.
+  // Custom pull-to-refresh only in standalone PWA (where Safari/Chrome native pull-to-refresh is unavailable).
   useEffect(() => {
+    const container = feedContainerRef.current;
+    if (!container || !isStandalonePwa()) {
+      return;
+    }
+
     let tracking = false;
     let isPulling = false;
     let startX = 0;
@@ -215,16 +222,16 @@ export function HomePage() {
       }
     };
 
-    window.addEventListener('touchstart', handleTouchStart, { passive: true });
-    window.addEventListener('touchmove', handleTouchMove, { passive: false });
-    window.addEventListener('touchend', handleTouchEnd, { passive: true });
-    window.addEventListener('touchcancel', resetPull, { passive: true });
+    container.addEventListener('touchstart', handleTouchStart, { passive: true });
+    container.addEventListener('touchmove', handleTouchMove, { passive: false });
+    container.addEventListener('touchend', handleTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', resetPull, { passive: true });
 
     return () => {
-      window.removeEventListener('touchstart', handleTouchStart);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('touchend', handleTouchEnd);
-      window.removeEventListener('touchcancel', resetPull);
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', handleTouchEnd);
+      container.removeEventListener('touchcancel', resetPull);
     };
   }, [refreshFeed]);
 
@@ -232,7 +239,7 @@ export function HomePage() {
   const indicatorHeight = isRefreshing ? 40 : pullDistance > 0 ? Math.max(28, pullDistance) : 0;
 
   return (
-    <Stack gap="md" maw={680} mx="auto">
+    <Stack ref={feedContainerRef} gap="md" maw={680} mx="auto">
       {indicatorHeight > 0 && (
         <Box
           style={{

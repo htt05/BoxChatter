@@ -38,4 +38,18 @@ export const mediaApi = {
     });
     return data;
   },
+
+  async deleteAsset(publicId: string): Promise<void> {
+    if (!publicId || !publicId.trim()) {
+      return;
+    }
+
+    try {
+      await axiosClient.delete('/api/media', {
+        params: { publicId: publicId.trim() },
+      });
+    } catch {
+      // Best-effort cleanup when user cancels or removes an uploaded draft attachment.
+    }
+  },
 };

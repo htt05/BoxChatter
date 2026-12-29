@@ -30,7 +30,9 @@ namespace BoxChatter.API.Extensions
                     .WriteTo.File(
                         path: "logs/boxchatter-.log",
                         rollingInterval: RollingInterval.Day,
-                        retainedFileCountLimit: 30);
+                        retainedFileCountLimit: 7,
+                        fileSizeLimitBytes: 5 * 1024 * 1024,
+                        rollOnFileSizeLimit: true);
             });
 
             return builder;

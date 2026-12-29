@@ -1,11 +1,124 @@
-/* global self, clients */
+/* global self, clients, caches, fetch */
+
+const STATIC_CACHE_NAME = 'boxchatter-static-v1';
+const APP_SHELL_URLS = [
+  '/',
+  '/site.webmanifest',
+  '/theme-init.js',
+  '/apple-touch-icon.png',
+  '/web-app-manifest-192x192.png',
+];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    (async () => {
+      try {
+        const cache = await caches.open(STATIC_CACHE_NAME);
+        await cache.addAll(APP_SHELL_URLS);
+      } catch {
+        // Ignore precache failures so SW installation never blocks push notifications.
+      }
+      await self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys
+            .filter((key) => key.startsWith('boxchatter-static-') && key !== STATIC_CACHE_NAME)
+            .map((key) => caches.delete(key)),
+        );
+      } catch {
+        // Ignore cache cleanup errors.
+      }
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') {
+    return;
+  }
+
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Never cache dynamic API, SignalR, uploads, or the service worker script itself.
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/hubs/') ||
+    url.pathname.startsWith('/uploads/') ||
+    url.pathname === '/sw.js'
+  ) {
+    return;
+  }
+
+  // Hashed Vite assets are immutable: cache-first.
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.open(STATIC_CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) {
+          return cached;
+        }
+        const response = await fetch(request);
+        if (response && response.ok) {
+          cache.put(request, response.clone()).catch(() => {});
+        }
+        return response;
+      }),
+    );
+    return;
+  }
+
+  // HTML navigations: network-first with cached app shell fallback.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cache = await caches.open(STATIC_CACHE_NAME);
+        return (await cache.match('/')) || Response.error();
+      }),
+    );
+    return;
+  }
+
+  // Lightweight static assets (manifest, icons, sounds): stale-while-revalidate.
+  if (
+    url.pathname === '/site.webmanifest' ||
+    url.pathname === '/theme-init.js' ||
+    url.pathname.startsWith('/sounds/') ||
+    /\.(png|ico|svg)$/.test(url.pathname)
+  ) {
+    event.respondWith(
+      caches.open(STATIC_CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(request);
+        const networkPromise = fetch(request)
+          .then((response) => {
+            if (response && response.ok) {
+              cache.put(request, response.clone()).catch(() => {});
+            }
+            return response;
+          })
+          .catch(() => cached);
+        return cached || networkPromise;
+      }),
+    );
+  }
 });
 
 function parsePushPayload(event) {

@@ -32,6 +32,23 @@ namespace BoxChatter.API.Controllers
         }
 
         /// <summary>
+        /// Lightweight liveness probe that does not wake or query the database.
+        /// </summary>
+        [HttpGet("live")]
+        [HttpHead("live")]
+        [ProducesResponseType(typeof(HealthResponse), StatusCodes.Status200OK)]
+        public IActionResult GetLiveness()
+        {
+            return Ok(new HealthResponse
+            {
+                Status = "Healthy",
+                Database = "Skipped",
+                Environment = _environment.EnvironmentName,
+                TimestampUtc = DateTime.UtcNow
+            });
+        }
+
+        /// <summary>
         /// Checks API availability and MySQL database connectivity.
         /// </summary>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
@@ -40,6 +57,8 @@ namespace BoxChatter.API.Controllers
         /// </returns>
         [HttpGet]
         [HttpHead]
+        [HttpGet("ready")]
+        [HttpHead("ready")]
         [ProducesResponseType(typeof(HealthResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(HealthResponse), StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> GetHealth(CancellationToken cancellationToken)
