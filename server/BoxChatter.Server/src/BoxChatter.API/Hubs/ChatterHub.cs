@@ -94,6 +94,12 @@ namespace BoxChatter.API.Hubs
 
             _callService.HandleUserReconnected(userId, Context.ConnectionId);
 
+            var pendingCall = await _callService.GetPendingIncomingCallAsync(userId);
+            if (pendingCall is not null)
+            {
+                await Clients.Caller.SendAsync("IncomingCall", pendingCall);
+            }
+
             await base.OnConnectedAsync();
         }
 

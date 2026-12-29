@@ -39,6 +39,27 @@ namespace BoxChatter.API.Controllers
         }
 
         /// <summary>
+        /// Returns the currently ringing incoming call for the authenticated user, if any.
+        /// Used when cold-starting or resuming a PWA from a push notification.
+        /// </summary>
+        [HttpGet("incoming")]
+        [Authorize]
+        [ProducesResponseType(typeof(CallSessionResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        public async Task<ActionResult<CallSessionResponse>> GetPendingIncomingCall(
+            CancellationToken cancellationToken)
+        {
+            var userId = User.GetCurrentUserId();
+            var response = await _callService.GetPendingIncomingCallAsync(userId, cancellationToken);
+            if (response is null)
+            {
+                return NoContent();
+            }
+
+            return Ok(response);
+        }
+
+        /// <summary>
         /// Retrieves the current state of a call session for an authorized caller or callee.
         /// </summary>
         [HttpGet("{id:guid}")]
@@ -52,6 +73,43 @@ namespace BoxChatter.API.Controllers
         {
             var userId = User.GetCurrentUserId();
             var response = await _callService.GetCallByIdAsync(userId, id, cancellationToken);
+            return Ok(response);
+        }
+
+        /// <summary>
+        /// Rejects a ringing incoming call for the authenticated callee.
+        /// Used as a reliable fallback when SignalR is still connecting on mobile PWA resume.
+        /// </summary>
+        [HttpPost("{id:guid}/reject")]
+        [Authorize]
+        [EnableRateLimiting(RateLimitExtensions.CallActionPolicy)]
+        [ProducesResponseType(typeof(CallSessionResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<CallSessionResponse>> RejectCall(
+            Guid id,
+            CancellationToken cancellationToken)
+        {
+            var userId = User.GetCurrentUserId();
+            var response = await _callService.RejectCallAsync(userId, id, cancellationToken);
+            return Ok(response);
+        }
+
+        /// <summary>
+        /// Ends or cancels a call for an authorized participant when SignalR is unavailable.
+        /// </summary>
+        [HttpPost("{id:guid}/end")]
+        [Authorize]
+        [EnableRateLimiting(RateLimitExtensions.CallActionPolicy)]
+        [ProducesResponseType(typeof(CallSessionResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<CallSessionResponse>> EndCall(
+            Guid id,
+            CancellationToken cancellationToken)
+        {
+            var userId = User.GetCurrentUserId();
+            var response = await _callService.EndCallAsync(userId, id, cancellationToken: cancellationToken);
             return Ok(response);
         }
 
