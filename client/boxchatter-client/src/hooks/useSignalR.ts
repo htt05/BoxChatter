@@ -108,28 +108,34 @@ export async function invokeAcceptCall(callId: string): Promise<CallSession> {
   return requireConnectedHub().invoke<CallSession>('AcceptCall', callId);
 }
 
-export async function invokeRejectCall(callId: string): Promise<void> {
+export async function invokeRejectCall(callId: string): Promise<boolean> {
   if (sharedConnection?.state === HubConnectionState.Connected) {
     await sharedConnection.invoke('RejectCall', callId);
+    return true;
   }
+  return false;
 }
 
 export async function invokeCancelCall(
   callId: string,
   reason: CallEndReason = 'CallerCancelled',
-): Promise<void> {
+): Promise<boolean> {
   if (sharedConnection?.state === HubConnectionState.Connected) {
     await sharedConnection.invoke('CancelCall', callId, reason);
+    return true;
   }
+  return false;
 }
 
 export async function invokeEndCall(
   callId: string,
   reason: CallEndReason = 'NormalHangup',
-): Promise<void> {
+): Promise<boolean> {
   if (sharedConnection?.state === HubConnectionState.Connected) {
     await sharedConnection.invoke('EndCall', callId, reason);
+    return true;
   }
+  return false;
 }
 
 export async function invokeSendOffer(callId: string, sdp: string): Promise<void> {

@@ -222,7 +222,10 @@ export function useVoiceCall(remoteAudioRef: RefObject<HTMLAudioElement | null>)
       return;
     }
     try {
-      await invokeRejectCall(activeCall.id);
+      const sentViaHub = await invokeRejectCall(activeCall.id).catch(() => false);
+      if (!sentViaHub) {
+        await callApi.rejectCall(activeCall.id).catch(() => {});
+      }
     } finally {
       peer.cleanup();
       teardownCall(false);
@@ -239,11 +242,22 @@ export function useVoiceCall(remoteAudioRef: RefObject<HTMLAudioElement | null>)
 
     try {
       if (currentPhase === 'outgoing_ringing') {
-        await invokeCancelCall(activeCall.id, 'CallerCancelled');
+        const sentViaHub = await invokeCancelCall(activeCall.id, 'CallerCancelled').catch(
+          () => false,
+        );
+        if (!sentViaHub) {
+          await callApi.endCall(activeCall.id).catch(() => {});
+        }
       } else if (currentPhase === 'incoming_ringing') {
-        await invokeRejectCall(activeCall.id);
+        const sentViaHub = await invokeRejectCall(activeCall.id).catch(() => false);
+        if (!sentViaHub) {
+          await callApi.rejectCall(activeCall.id).catch(() => {});
+        }
       } else {
-        await invokeEndCall(activeCall.id, 'NormalHangup');
+        const sentViaHub = await invokeEndCall(activeCall.id, 'NormalHangup').catch(() => false);
+        if (!sentViaHub) {
+          await callApi.endCall(activeCall.id).catch(() => {});
+        }
       }
     } finally {
       peer.cleanup();
@@ -512,6 +526,52 @@ export function useVoiceCall(remoteAudioRef: RefObject<HTMLAudioElement | null>)
     navigator.serviceWorker.addEventListener('message', handleSwMessage);
     return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
   }, [acceptCall]);
+
+  useEffect(() => {
+    if (!currentUserId) {
+      return;
+    }
+
+    let cancelled = false;
+    const syncPendingIncomingCall = async () => {
+      if (cancelled || useCallStore.getState().phase !== 'idle') {
+        return;
+      }
+
+      try {
+        const pending = await callApi.getPendingIncomingCall();
+        if (
+          cancelled ||
+          !pending ||
+          pending.status !== 'Ringing' ||
+          useCallStore.getState().phase !== 'idle'
+        ) {
+          return;
+        }
+
+        hasPlayedConnectedToneRef.current = false;
+        useCallStore.getState().receiveIncoming(pending, 'fullscreen');
+        startIncomingRingtone();
+        void getIceServers();
+      } catch {
+        // Ignore transient network failures while restoring session or resuming.
+      }
+    };
+
+    void syncPendingIncomingCall();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void syncPendingIncomingCall();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [currentUserId, getIceServers]);
 
   return {
     startCall,

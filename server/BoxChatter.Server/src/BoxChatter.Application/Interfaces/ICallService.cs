@@ -24,6 +24,11 @@ namespace BoxChatter.Application.Interfaces
         Task<CallSessionResponse> GetCallByIdAsync(Guid currentUserId, Guid callId, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Returns the currently ringing incoming call for the specified callee, if one exists.
+        /// </summary>
+        Task<CallSessionResponse?> GetPendingIncomingCallAsync(Guid calleeId, CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Starts a new ringing 1-1 voice call within a direct conversation.
         /// </summary>
         Task<CallSessionResponse> StartCallAsync(

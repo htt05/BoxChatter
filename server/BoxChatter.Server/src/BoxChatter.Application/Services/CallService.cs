@@ -204,6 +204,26 @@ namespace BoxChatter.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<CallSessionResponse?> GetPendingIncomingCallAsync(
+            Guid calleeId,
+            CancellationToken cancellationToken = default)
+        {
+            var snapshot = _callTracker.GetSessionByUserId(calleeId);
+            if (snapshot is null || snapshot.Status != CallStatus.Ringing || snapshot.CalleeId != calleeId)
+            {
+                return null;
+            }
+
+            var call = await _callRepository.GetByIdWithUsersAsync(snapshot.CallId, cancellationToken);
+            if (call is null || call.Status != CallStatus.Ringing || call.CalleeId != calleeId)
+            {
+                return null;
+            }
+
+            return MapToSessionResponse(call);
+        }
+
+        /// <inheritdoc />
         public async Task<CallSessionResponse> StartCallAsync(
             Guid callerId,
             Guid conversationId,
