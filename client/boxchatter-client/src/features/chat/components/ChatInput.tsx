@@ -92,7 +92,8 @@ export function ChatInput({
   const uploadTokenRef = useRef(0);
   const previewUrlRef = useRef<string | null>(null);
 
-  const clearAttachment = (abortInFlight = true) => {
+  const clearAttachment = (abortInFlight = true, deleteUploadedAsset = true) => {
+    const uploadedPublicId = attachment?.status === 'ready' ? attachment.uploaded?.publicId : null;
     if (abortInFlight) {
       uploadTokenRef.current += 1;
       uploadAbortRef.current?.abort();
@@ -102,6 +103,9 @@ export function ChatInput({
     revokePreviewUrl(previewUrlRef.current);
     previewUrlRef.current = null;
     setAttachment(null);
+    if (deleteUploadedAsset && uploadedPublicId) {
+      void mediaApi.deleteAsset(uploadedPublicId);
+    }
   };
 
   const refocusTextarea = () => {
@@ -344,7 +348,7 @@ export function ChatInput({
       if (uploadTokenRef.current !== token || isCanceledUploadError(error)) {
         return;
       }
-      clearAttachment(false);
+      clearAttachment(false, false);
       notifications.show({
         title: 'Tải tệp thất bại',
         message: extractApiErrorMessage(error, 'Định dạng tệp không được hỗ trợ hoặc quá 10 MB.'),

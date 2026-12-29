@@ -12,7 +12,7 @@ function getOrCreateAudio(): HTMLAudioElement | null {
 
   if (!sharedAudio) {
     sharedAudio = new Audio(MESSAGE_SOUND_SRC);
-    sharedAudio.preload = 'auto';
+    sharedAudio.preload = 'none';
     sharedAudio.volume = 0.65;
   }
 

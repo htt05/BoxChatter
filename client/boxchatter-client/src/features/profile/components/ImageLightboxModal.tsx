@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActionIcon, Box, Group, Image, Modal, Text } from '@mantine/core';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/useResponsive';
-import { resolveMediaUrl } from '@/utils/mediaUrl';
+import { getOptimizedImageUrl, IMAGE_WIDTH_PRESETS } from '@/utils/mediaUrl';
 
 export interface LightboxImageItem {
   url: string;
@@ -57,7 +57,7 @@ function LightboxBody({
     >
       <Box pos="relative">
         <Image
-          src={resolveMediaUrl(activeItem.url)}
+          src={getOptimizedImageUrl(activeItem.url, IMAGE_WIDTH_PRESETS.lightbox)}
           alt={activeItem.title ?? defaultTitle}
           radius="md"
           fit="contain"

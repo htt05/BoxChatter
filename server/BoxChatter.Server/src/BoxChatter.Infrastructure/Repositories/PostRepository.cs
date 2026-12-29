@@ -202,6 +202,46 @@ namespace BoxChatter.Infrastructure.Repositories
             return existingIds.ToHashSet(StringComparer.Ordinal);
         }
 
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<Post>> GetExpiredExternalPostsAsync(
+            string externalSource,
+            DateTime cutoffUtc,
+            int batchSize,
+            CancellationToken cancellationToken = default)
+        {
+            return await _dbContext.Posts
+                .IgnoreQueryFilters()
+                .Include(p => p.MediaItems)
+                .Include(p => p.Likes)
+                .Include(p => p.Comments)
+                .Where(p => p.ExternalSource == externalSource && p.CreatedAt < cutoffUtc)
+                .OrderBy(p => p.CreatedAt)
+                .Take(Math.Clamp(batchSize, 1, 200))
+                .ToListAsync(cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public void RemovePostsHard(IEnumerable<Post> posts)
+        {
+            foreach (var post in posts)
+            {
+                if (post.MediaItems.Count > 0)
+                {
+                    _dbContext.PostMedia.RemoveRange(post.MediaItems);
+                }
+                if (post.Likes.Count > 0)
+                {
+                    _dbContext.PostLikes.RemoveRange(post.Likes);
+                }
+                if (post.Comments.Count > 0)
+                {
+                    _dbContext.Comments.RemoveRange(post.Comments);
+                }
+            }
+
+            _dbContext.Posts.RemoveRange(posts);
+        }
+
         private static IQueryable<Post> ApplyDescendingCursor(
             IQueryable<Post> query,
             DateTime? cursorCreatedAt,

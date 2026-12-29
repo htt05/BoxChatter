@@ -27,8 +27,14 @@ namespace BoxChatter.Application.Models.Settings
 
         /// <summary>
         /// Gets or sets a value indicating whether article thumbnail images should be downloaded and persisted.
+        /// Defaults to <c>false</c> to conserve free-tier storage.
         /// </summary>
-        public bool DownloadThumbnails { get; set; } = true;
+        public bool DownloadThumbnails { get; set; } = false;
+
+        /// <summary>
+        /// Gets or sets how many days synced RSS posts are retained before cleanup (set <c>0</c> to disable pruning).
+        /// </summary>
+        public int RetentionDays { get; set; } = 30;
 
         /// <summary>
         /// Gets or sets a value indicating whether to fetch full article text from the source link when the RSS summary is short.

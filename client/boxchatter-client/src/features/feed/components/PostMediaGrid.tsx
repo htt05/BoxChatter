@@ -1,7 +1,9 @@
 import { Box, SimpleGrid } from '@mantine/core';
 import type { PostMediaItem } from '@/types/post';
-import { resolveMediaUrl } from '@/utils/mediaUrl';
+import { getOptimizedImageUrl, IMAGE_WIDTH_PRESETS } from '@/utils/mediaUrl';
 import classes from './PostCard.module.css';
+
+const FEED_SINGLE_IMAGE_WIDTH = 800;
 
 interface PostMediaGridProps {
   mediaItems: PostMediaItem[];
@@ -15,16 +17,35 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
 
   if (mediaItems.length === 1) {
     const item = mediaItems[0];
+    const hasDimensions =
+      typeof item.width === 'number' &&
+      item.width > 0 &&
+      typeof item.height === 'number' &&
+      item.height > 0;
     return (
       <Box
         className={classes.mediaTile}
         mah={460}
+        style={
+          hasDimensions
+            ? { aspectRatio: `${item.width} / ${item.height}` }
+            : undefined
+        }
         onClick={() => onImageClick(0)}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => e.key === 'Enter' && onImageClick(0)}
       >
-        <img src={resolveMediaUrl(item.url)} alt="Ảnh bài viết" className={classes.mediaImage} referrerPolicy="no-referrer" />
+        <img
+          src={getOptimizedImageUrl(item.url, FEED_SINGLE_IMAGE_WIDTH)}
+          alt="Ảnh bài viết"
+          width={hasDimensions ? item.width! : undefined}
+          height={hasDimensions ? item.height! : undefined}
+          loading="lazy"
+          decoding="async"
+          className={classes.mediaImage}
+          referrerPolicy="no-referrer"
+        />
       </Box>
     );
   }
@@ -42,7 +63,14 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
             tabIndex={0}
             onKeyDown={(e) => e.key === 'Enter' && onImageClick(idx)}
           >
-            <img src={resolveMediaUrl(item.url)} alt={`Ảnh ${idx + 1}`} className={classes.mediaImage} referrerPolicy="no-referrer" />
+            <img
+              src={getOptimizedImageUrl(item.url, IMAGE_WIDTH_PRESETS.chatBubble)}
+              alt={`Ảnh ${idx + 1}`}
+              loading="lazy"
+              decoding="async"
+              className={classes.mediaImage}
+              referrerPolicy="no-referrer"
+            />
           </Box>
         ))}
       </SimpleGrid>
@@ -60,7 +88,14 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
           tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && onImageClick(0)}
         >
-          <img src={resolveMediaUrl(mediaItems[0].url)} alt="Ảnh 1" className={classes.mediaImage} referrerPolicy="no-referrer" />
+          <img
+            src={getOptimizedImageUrl(mediaItems[0].url, IMAGE_WIDTH_PRESETS.chatBubble)}
+            alt="Ảnh 1"
+            loading="lazy"
+            decoding="async"
+            className={classes.mediaImage}
+            referrerPolicy="no-referrer"
+          />
         </Box>
         <Box display="grid" style={{ gridTemplateRows: '1fr 1fr', gap: 6 }} h={320}>
           {mediaItems.slice(1, 3).map((item, idx) => (
@@ -72,7 +107,14 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && onImageClick(idx + 1)}
             >
-              <img src={resolveMediaUrl(item.url)} alt={`Ảnh ${idx + 2}`} className={classes.mediaImage} referrerPolicy="no-referrer" />
+              <img
+                src={getOptimizedImageUrl(item.url, IMAGE_WIDTH_PRESETS.chatBubble)}
+                alt={`Ảnh ${idx + 2}`}
+                loading="lazy"
+                decoding="async"
+                className={classes.mediaImage}
+                referrerPolicy="no-referrer"
+              />
             </Box>
           ))}
         </Box>
@@ -97,7 +139,14 @@ export function PostMediaGrid({ mediaItems, onImageClick }: PostMediaGridProps) 
             tabIndex={0}
             onKeyDown={(e) => e.key === 'Enter' && onImageClick(idx)}
           >
-            <img src={resolveMediaUrl(item.url)} alt={`Ảnh ${idx + 1}`} className={classes.mediaImage} referrerPolicy="no-referrer" />
+            <img
+              src={getOptimizedImageUrl(item.url, IMAGE_WIDTH_PRESETS.chatBubble)}
+              alt={`Ảnh ${idx + 1}`}
+              loading="lazy"
+              decoding="async"
+              className={classes.mediaImage}
+              referrerPolicy="no-referrer"
+            />
             {showMoreOverlay && (
               <div className={classes.moreOverlay}>+{remainingCount}</div>
             )}

@@ -11,7 +11,8 @@ import {
 } from '@mantine/core';
 
 export const theme = createTheme({
-  fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
+  fontFamily:
+    '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
   primaryColor: 'blue',
   defaultRadius: 'md',
   components: {

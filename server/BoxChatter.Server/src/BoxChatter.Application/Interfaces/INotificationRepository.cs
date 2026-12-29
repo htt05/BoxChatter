@@ -78,5 +78,12 @@ namespace BoxChatter.Application.Interfaces
             Guid recipientId,
             Guid actorId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Permanently deletes read notifications created before <paramref name="cutoffUtc"/>.
+        /// </summary>
+        Task<int> DeleteOldReadNotificationsAsync(
+            DateTime cutoffUtc,
+            CancellationToken cancellationToken = default);
     }
 }

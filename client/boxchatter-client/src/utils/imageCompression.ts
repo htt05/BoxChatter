@@ -7,6 +7,14 @@ export interface ImageCompressionOptions {
   skipBelowBytes?: number;
 }
 
+export const IMAGE_COMPRESSION_PRESETS = {
+  avatar: { maxDimension: 512, quality: 0.8, skipBelowBytes: 80 * 1024 },
+  groupAvatar: { maxDimension: 512, quality: 0.8, skipBelowBytes: 80 * 1024 },
+  cover: { maxDimension: 1440, quality: 0.82, skipBelowBytes: 150 * 1024 },
+  post: { maxDimension: 1600, quality: 0.8, skipBelowBytes: 150 * 1024 },
+  chat: { maxDimension: 1600, quality: 0.82, skipBelowBytes: 180 * 1024 },
+} as const satisfies Record<string, ImageCompressionOptions>;
+
 const COMPRESSIBLE_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const COMPRESSIBLE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 

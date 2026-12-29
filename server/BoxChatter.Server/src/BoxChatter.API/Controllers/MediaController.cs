@@ -96,6 +96,43 @@ namespace BoxChatter.API.Controllers
             });
         }
 
+        /// <summary>
+        /// Deletes an uploaded media asset owned by the current user (best-effort cleanup for canceled drafts).
+        /// </summary>
+        /// <param name="publicId">The storage provider asset identifier.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns><c>204 No Content</c> when deleted or already absent; <c>403 Forbidden</c> if not owned by caller.</returns>
+        [HttpDelete]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> Delete(
+            [FromQuery] string publicId,
+            CancellationToken cancellationToken)
+        {
+            var normalizedId = publicId?.Trim();
+            if (string.IsNullOrWhiteSpace(normalizedId))
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Bad Request",
+                    detail: "publicId is required.");
+            }
+
+            var currentUserId = User.GetCurrentUserId();
+            if (!MediaOwnershipHelper.IsAssetOwnedByUser(normalizedId, currentUserId))
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Forbidden",
+                    detail: "You do not have permission to delete this media asset.");
+            }
+
+            await _fileStorageService.DeleteAsync(normalizedId, cancellationToken);
+            return NoContent();
+        }
+
         private string ResolvePublicUrl(string url)
         {
             if (string.IsNullOrWhiteSpace(url) || !url.StartsWith('/'))
