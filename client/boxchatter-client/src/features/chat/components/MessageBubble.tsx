@@ -7,7 +7,6 @@ import classes from '@/features/chat/components/Chat.module.css';
 import { MarkdownMessage } from '@/features/chat/components/MarkdownMessage';
 import { MessageQuoteBlock } from '@/features/chat/components/MessageQuoteBlock';
 import { formatMessageTime } from '@/features/chat/utils/chatHelpers';
-import { useIsMobile } from '@/hooks/useResponsive';
 import type { ConversationParticipant, MessageItem } from '@/types/chat';
 import { getOptimizedImageUrl, IMAGE_WIDTH_PRESETS } from '@/utils/mediaUrl';
 
@@ -16,6 +15,7 @@ interface MessageBubbleProps {
   currentUserId: string;
   isOwn: boolean;
   isGroup: boolean;
+  isMobile?: boolean;
   seenByParticipants: ConversationParticipant[];
   onRecall: (messageId: string) => void;
   onReply: (message: MessageItem) => void;
@@ -33,6 +33,7 @@ export const MessageBubble = memo(function MessageBubble({
   currentUserId,
   isOwn,
   isGroup,
+  isMobile = false,
   seenByParticipants,
   onRecall,
   onReply,
@@ -41,7 +42,6 @@ export const MessageBubble = memo(function MessageBubble({
   isRecalling = false,
   isHighlighted = false,
 }: MessageBubbleProps) {
-  const isMobile = useIsMobile();
   const [swipeOffset, setSwipeOffset] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
   const touchStartRef = useRef<{ x: number; y: number; locked: 'x' | 'y' | null } | null>(null);
@@ -362,7 +362,10 @@ export const MessageBubble = memo(function MessageBubble({
                 {seenByParticipants.slice(0, 4).map((participant) => (
                   <Avatar
                     key={participant.userId}
-                    src={participant.avatarUrl || undefined}
+                    src={
+                      getOptimizedImageUrl(participant.avatarUrl, IMAGE_WIDTH_PRESETS.thumbnail) ||
+                      undefined
+                    }
                     alt={participant.fullName}
                     size={16}
                     radius="xl"

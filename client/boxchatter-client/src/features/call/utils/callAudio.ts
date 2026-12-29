@@ -78,6 +78,10 @@ function playTone(frequency: number, durationMs: number, volume = 0.08, delayMs 
   }
 }
 
+export function unlockCallAudio(): void {
+  ensureAudioContext();
+}
+
 export function startIncomingRingtone(): void {
   stopCallAudio();
 

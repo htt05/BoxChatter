@@ -6,6 +6,10 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import type { MediaCategory } from '@/types/media';
 import type { UpdateProfileRequest } from '@/types/user';
 import { extractApiErrorMessage } from '@/utils/errorMessage';
+import {
+  compressImageForUpload,
+  IMAGE_COMPRESSION_PRESETS,
+} from '@/utils/imageCompression';
 
 export const userQueryKeys = {
   profile: (userId: string) => ['user', userId] as const,
@@ -43,8 +47,16 @@ export function useUserSearch(query: string, limit = 10) {
 
 export function useUploadMedia() {
   return useMutation({
-    mutationFn: ({ file, category }: { file: File; category: MediaCategory }) =>
-      mediaApi.upload(file, category),
+    mutationFn: async ({ file, category }: { file: File; category: MediaCategory }) => {
+      const preset =
+        category === 'avatar'
+          ? IMAGE_COMPRESSION_PRESETS.avatar
+          : category === 'cover'
+            ? IMAGE_COMPRESSION_PRESETS.cover
+            : IMAGE_COMPRESSION_PRESETS.post;
+      const preparedFile = await compressImageForUpload(file, preset);
+      return mediaApi.upload(preparedFile, category);
+    },
     onError: (error) => {
       notifications.show({
         title: 'Tải ảnh lên thất bại',

@@ -533,10 +533,22 @@ export function useVoiceCall(remoteAudioRef: RefObject<HTMLAudioElement | null>)
     }
 
     let cancelled = false;
-    const syncPendingIncomingCall = async () => {
+    let lastCheckedAt = 0;
+    const MIN_PENDING_CHECK_INTERVAL_MS = 15_000;
+
+    const syncPendingIncomingCall = async (isVisibilityResume = false) => {
       if (cancelled || useCallStore.getState().phase !== 'idle') {
         return;
       }
+
+      if (isVisibilityResume) {
+        const now = Date.now();
+        if (now - lastCheckedAt < MIN_PENDING_CHECK_INTERVAL_MS) {
+          return;
+        }
+      }
+
+      lastCheckedAt = Date.now();
 
       try {
         const pending = await callApi.getPendingIncomingCall();
@@ -558,11 +570,11 @@ export function useVoiceCall(remoteAudioRef: RefObject<HTMLAudioElement | null>)
       }
     };
 
-    void syncPendingIncomingCall();
+    void syncPendingIncomingCall(false);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        void syncPendingIncomingCall();
+        void syncPendingIncomingCall(true);
       }
     };
 

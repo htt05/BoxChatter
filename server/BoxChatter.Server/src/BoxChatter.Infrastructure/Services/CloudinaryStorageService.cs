@@ -155,6 +155,7 @@ namespace BoxChatter.Infrastructure.Services
 
             var targetFolder = BuildFolderPath(folder);
             var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+            const string ImageIncomingTransformation = "c_limit,w_1600,h_1600,q_auto:good,f_auto";
             var parameters = new SortedDictionary<string, string>(StringComparer.Ordinal)
             {
                 ["folder"] = targetFolder,
@@ -162,6 +163,11 @@ namespace BoxChatter.Infrastructure.Services
                 ["unique_filename"] = "true",
                 ["use_filename"] = "false"
             };
+
+            if (string.Equals(resourceType, "image", StringComparison.Ordinal))
+            {
+                parameters["transformation"] = ImageIncomingTransformation;
+            }
 
             var signature = ComputeSignature(parameters, _settings.ApiSecret);
 
@@ -171,6 +177,10 @@ namespace BoxChatter.Infrastructure.Services
             form.Add(new StringContent(targetFolder), "folder");
             form.Add(new StringContent("true"), "unique_filename");
             form.Add(new StringContent("false"), "use_filename");
+            if (string.Equals(resourceType, "image", StringComparison.Ordinal))
+            {
+                form.Add(new StringContent(ImageIncomingTransformation), "transformation");
+            }
             form.Add(new StringContent(signature), "signature");
 
             using var streamContent = new StreamContent(fileStream);

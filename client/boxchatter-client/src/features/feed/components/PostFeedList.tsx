@@ -5,6 +5,7 @@ import { useIntersection } from '@mantine/hooks';
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useIsMobile } from '@/hooks/useResponsive';
 import type { CursorPagedResponse, PostItem } from '@/types/post';
 import { PostCard } from './PostCard';
 
@@ -27,6 +28,7 @@ function PostSkeleton() {
 }
 
 export function PostFeedList({ query, emptyState }: PostFeedListProps) {
+  const isMobile = useIsMobile();
   const { ref, entry } = useIntersection({ threshold: 0.2 });
   const {
     data,
@@ -86,7 +88,7 @@ export function PostFeedList({ query, emptyState }: PostFeedListProps) {
   return (
     <Stack gap="md">
       {posts.map((post) => (
-        <PostCard key={post.id} post={post} />
+        <PostCard key={post.id} post={post} isMobile={isMobile} />
       ))}
 
       <div ref={ref} style={{ height: 1 }} />

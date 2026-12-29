@@ -8,6 +8,7 @@ import classes from '@/features/chat/components/Chat.module.css';
 import { MarkdownMessage } from '@/features/chat/components/MarkdownMessage';
 import { MessageBubble } from '@/features/chat/components/MessageBubble';
 import { ImageLightboxModal } from '@/features/profile/components/ImageLightboxModal';
+import { useIsMobile } from '@/hooks/useResponsive';
 import { useChatStore } from '@/stores/useChatStore';
 import type { ConversationItem, ConversationParticipant, MessageItem } from '@/types/chat';
 
@@ -42,6 +43,7 @@ export function MessageList({
   recallingMessageId,
   onMarkAsRead,
 }: MessageListProps) {
+  const isMobile = useIsMobile();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -412,50 +414,66 @@ export function MessageList({
     }
   }, [aiStream?.content, aiStream?.error, aiStream?.isStreaming]);
 
+  const scrollRafRef = useRef<number | null>(null);
   const handleScroll = () => {
-    const el = viewportRef.current;
-    if (!el || el.clientHeight === 0) {
+    if (scrollRafRef.current !== null) {
       return;
     }
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = viewportRef.current;
+      if (!el || el.clientHeight === 0) {
+        return;
+      }
 
-    const clientHeightChanged =
-      lastKnownClientHeightRef.current > 0 &&
-      Math.abs(el.clientHeight - lastKnownClientHeightRef.current) > 2;
-    lastKnownClientHeightRef.current = el.clientHeight;
+      const clientHeightChanged =
+        lastKnownClientHeightRef.current > 0 &&
+        Math.abs(el.clientHeight - lastKnownClientHeightRef.current) > 2;
+      lastKnownClientHeightRef.current = el.clientHeight;
 
-    if (clientHeightChanged && isNearBottomRef.current) {
-      el.scrollTop = el.scrollHeight;
-      return;
-    }
+      if (clientHeightChanged && isNearBottomRef.current) {
+        el.scrollTop = el.scrollHeight;
+        return;
+      }
 
-    const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
 
-    if (isAutoScrollingRef.current) {
-      if (distanceToBottom <= 24) {
-        clearAutoScrollLock();
-        isNearBottomRef.current = true;
-        if (!isAtBottom) {
-          setIsAtBottom(true);
+      if (isAutoScrollingRef.current) {
+        if (distanceToBottom <= 24) {
+          clearAutoScrollLock();
+          isNearBottomRef.current = true;
+          if (!isAtBottom) {
+            setIsAtBottom(true);
+          }
+          setHasPendingNewMessage(false);
+          const latestMsg = orderedMessagesRef.current[orderedMessagesRef.current.length - 1];
+          triggerMarkReadRef.current(latestMsg);
         }
+        return;
+      }
+
+      const nearBottom = distanceToBottom <= 100;
+      isNearBottomRef.current = nearBottom;
+      if (nearBottom !== isAtBottom) {
+        setIsAtBottom(nearBottom);
+      }
+
+      if (nearBottom) {
         setHasPendingNewMessage(false);
-        const latestMsg = orderedMessages[orderedMessages.length - 1];
+        const latestMsg = orderedMessagesRef.current[orderedMessagesRef.current.length - 1];
         triggerMarkReadRef.current(latestMsg);
       }
-      return;
-    }
-
-    const nearBottom = distanceToBottom <= 100;
-    isNearBottomRef.current = nearBottom;
-    if (nearBottom !== isAtBottom) {
-      setIsAtBottom(nearBottom);
-    }
-
-    if (nearBottom) {
-      setHasPendingNewMessage(false);
-      const latestMsg = orderedMessages[orderedMessages.length - 1];
-      triggerMarkReadRef.current(latestMsg);
-    }
+    });
   };
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
+  }, []);
 
   const showNewMessagesBadge =
     !isAtBottom && (conversation.unreadCount > 0 || hasPendingNewMessage);
@@ -515,6 +533,7 @@ export function MessageList({
                 currentUserId={currentUserId}
                 isOwn={msg.sender.id === currentUserId}
                 isGroup={conversation.type === 'Group'}
+                isMobile={isMobile}
                 seenByParticipants={seenMap.get(msg.id) ?? EMPTY_SEEN_PARTICIPANTS}
                 onRecall={onRecallMessage}
                 onReply={onReplyMessage}

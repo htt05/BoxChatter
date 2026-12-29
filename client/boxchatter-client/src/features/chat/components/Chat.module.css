@@ -95,6 +95,8 @@
   max-width: 68%;
   position: relative;
   touch-action: pan-y;
+  content-visibility: auto;
+  contain-intrinsic-size: 0 64px;
 }
 
 .messageRow:focus-within {
@@ -394,12 +396,12 @@
 @media (max-width: 47.99em) {
   .messengerShell {
     margin-top: var(--mini-call-offset, 0px);
-    height: calc(100dvh - 60px - var(--mini-call-offset, 0px));
+    height: calc(var(--app-vvh, 100dvh) - 60px - var(--mini-call-offset, 0px));
   }
 
   .messengerShellWithBottomNav {
     height: calc(
-      100dvh - 60px - 56px - var(--mini-call-offset, 0px) - env(safe-area-inset-bottom)
+      var(--app-vvh, 100dvh) - 60px - 56px - var(--mini-call-offset, 0px) - env(safe-area-inset-bottom)
     );
   }
 

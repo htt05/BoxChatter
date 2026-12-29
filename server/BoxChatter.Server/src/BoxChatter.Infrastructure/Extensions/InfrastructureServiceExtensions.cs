@@ -38,7 +38,7 @@ namespace BoxChatter.Infrastructure.Extensions
                 throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
             }
 
-            var serverVersion = ResolveServerVersion(connectionString);
+            var serverVersion = ResolveServerVersion(configuration, connectionString);
 
             services.AddDbContext<AppDbContext>(options =>
             {
@@ -122,23 +122,38 @@ namespace BoxChatter.Infrastructure.Extensions
             return services;
         }
 
-        private static ServerVersion ResolveServerVersion(string connectionString)
+        private static ServerVersion ResolveServerVersion(IConfiguration configuration, string connectionString)
         {
-            try
+            var configuredVersion = configuration["DatabaseSettings:MySqlServerVersion"];
+            if (!string.IsNullOrWhiteSpace(configuredVersion) && Version.TryParse(configuredVersion.Trim(), out var parsedVersion))
             {
-                var probeBuilder = new MySqlConnectionStringBuilder(connectionString)
-                {
-                    ConnectionTimeout = 2
-                };
+                return new MySqlServerVersion(parsedVersion);
+            }
 
-                return ServerVersion.AutoDetect(probeBuilder.ConnectionString);
-            }
-            catch (Exception ex)
+            var envName = configuration["ASPNETCORE_ENVIRONMENT"]
+                ?? configuration["DOTNET_ENVIRONMENT"]
+                ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+                ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+
+            if (string.Equals(envName, "Development", StringComparison.OrdinalIgnoreCase))
             {
-                Trace.TraceWarning(
-                    $"MySQL ServerVersion.AutoDetect failed ({ex.Message}); falling back to MySQL 8.0.36.");
-                return new MySqlServerVersion(new Version(8, 0, 36));
+                try
+                {
+                    var probeBuilder = new MySqlConnectionStringBuilder(connectionString)
+                    {
+                        ConnectionTimeout = 2
+                    };
+
+                    return ServerVersion.AutoDetect(probeBuilder.ConnectionString);
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceWarning(
+                        $"MySQL ServerVersion.AutoDetect failed ({ex.Message}); falling back to MySQL 8.0.36.");
+                }
             }
+
+            return new MySqlServerVersion(new Version(8, 0, 36));
         }
 
         private static void RegisterLocalFileStorage(IServiceCollection services, string? localUploadsRootPath)

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import {
   ActionIcon,
   Anchor,
@@ -31,7 +31,6 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useDeletePost, useTogglePostLike } from '@/features/feed/hooks/usePosts';
 import { formatFullDateTime, formatRelativeTime } from '@/features/feed/utils/dateTime';
 import { ImageLightboxModal } from '@/features/profile/components/ImageLightboxModal';
-import { useIsMobile } from '@/hooks/useResponsive';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { PostItem, PostPrivacy } from '@/types/post';
 import { CommentSection } from './CommentSection';
@@ -45,6 +44,7 @@ interface PostCardProps {
   post: PostItem;
   initialCommentsOpened?: boolean;
   highlightCommentId?: string | null;
+  isMobile?: boolean;
   onDeleted?: () => void;
 }
 
@@ -71,14 +71,14 @@ function renderPrivacyBadge(privacy: PostPrivacy) {
   }
 }
 
-export function PostCard({
+export const PostCard = memo(function PostCard({
   post,
   initialCommentsOpened = false,
   highlightCommentId = null,
+  isMobile = false,
   onDeleted,
 }: PostCardProps) {
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
   const currentUserId = useAuthStore((state) => state.user?.id);
 
   const [expandedText, setExpandedText] = useState(false);
@@ -273,32 +273,38 @@ export function PostCard({
         </Stack>
       </Card>
 
-      <CreatePostModal opened={editOpened} onClose={closeEdit} editingPost={post} />
+      {editOpened && (
+        <CreatePostModal opened={editOpened} onClose={closeEdit} editingPost={post} />
+      )}
 
-      <ConfirmModal
-        opened={deleteOpened}
-        onClose={closeDelete}
-        title="Xóa bài viết"
-        message="Bạn có chắc chắn muốn xóa bài viết này? Hành động này không thể hoàn tác."
-        confirmLabel="Xóa bài viết"
-        confirmColor="red"
-        loading={deleteMutation.isPending}
-        onConfirm={() => {
-          deleteMutation.mutate(post.id, {
-            onSuccess: () => {
-              closeDelete();
-              onDeleted?.();
-            },
-          });
-        }}
-      />
+      {deleteOpened && (
+        <ConfirmModal
+          opened={deleteOpened}
+          onClose={closeDelete}
+          title="Xóa bài viết"
+          message="Bạn có chắc chắn muốn xóa bài viết này? Hành động này không thể hoàn tác."
+          confirmLabel="Xóa bài viết"
+          confirmColor="red"
+          loading={deleteMutation.isPending}
+          onConfirm={() => {
+            deleteMutation.mutate(post.id, {
+              onSuccess: () => {
+                closeDelete();
+                onDeleted?.();
+              },
+            });
+          }}
+        />
+      )}
 
-      <ImageLightboxModal
-        opened={lightboxIndex !== null}
-        onClose={() => setLightboxIndex(null)}
-        images={lightboxImages}
-        initialIndex={lightboxIndex ?? 0}
-      />
+      {lightboxIndex !== null && (
+        <ImageLightboxModal
+          opened
+          onClose={() => setLightboxIndex(null)}
+          images={lightboxImages}
+          initialIndex={lightboxIndex}
+        />
+      )}
     </>
   );
-}
+});

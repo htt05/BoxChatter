@@ -112,34 +112,40 @@ export function useOpenAiBotChat() {
 
 export function useConversations() {
   const userId = useAuthStore((state) => state.user?.id);
-  const syncOnlineUsers = useChatStore((state) => state.syncOnlineUsers);
 
-  const query = useQuery({
+  return useQuery({
     queryKey: chatQueryKeys.conversations,
     queryFn: () => chatApi.getConversations(),
     enabled: Boolean(userId),
   });
+}
+
+/**
+ * Syncs online presence from the conversations cache into Zustand once at the layout root
+ * instead of repeating the effect in every consumer of `useConversations`.
+ */
+export function useConversationPresenceSync() {
+  const syncOnlineUsers = useChatStore((state) => state.syncOnlineUsers);
+  const { data } = useConversations();
 
   useEffect(() => {
-    if (!query.data) {
+    if (!data) {
       return;
     }
 
     const knownIds = Array.from(
-      new Set(query.data.flatMap((conv) => conv.participants.map((p) => p.userId))),
+      new Set(data.flatMap((conv) => conv.participants.map((p) => p.userId))),
     );
     const onlineIds = Array.from(
       new Set(
-        query.data
+        data
           .flatMap((conv) => conv.participants)
           .filter((p) => p.isOnline)
           .map((p) => p.userId),
       ),
     );
     syncOnlineUsers(onlineIds, knownIds);
-  }, [query.data, syncOnlineUsers]);
-
-  return query;
+  }, [data, syncOnlineUsers]);
 }
 
 export function useMessages(conversationId: string | null) {
@@ -151,7 +157,8 @@ export function useMessages(conversationId: string | null) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.nextCursor ?? undefined) : undefined),
     enabled: Boolean(conversationId),
-    refetchOnMount: 'always',
+    staleTime: isSignalRConnected ? 60_000 : 0,
+    refetchOnMount: true,
     refetchInterval: isSignalRConnected ? false : 4000,
   });
 }
