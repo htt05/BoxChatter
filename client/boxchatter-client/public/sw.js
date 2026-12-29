@@ -88,12 +88,19 @@ self.addEventListener('push', (event) => {
         isApplePush = false;
       }
 
-      if (!isApplePush && payload.type !== 'incoming-call' && payload.conversationId) {
-        const windowClients = await self.clients.matchAll({
-          type: 'window',
-          includeUncontrolled: true,
-        });
+      const windowClients = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
 
+      if (payload.type === 'incoming-call') {
+        const hasFocusedApp = windowClients.some(
+          (client) => client && client.focused && client.visibilityState === 'visible',
+        );
+        if (hasFocusedApp) {
+          return;
+        }
+      } else if (!isApplePush && payload.conversationId) {
         const activelyViewing = windowClients.some((client) =>
           isClientViewingConversation(client, payload.conversationId),
         );

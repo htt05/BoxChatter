@@ -80,6 +80,33 @@
   cursor: pointer;
 }
 
+.incomingBanner {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  z-index: 410;
+  width: min(360px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border-radius: var(--mantine-radius-xl);
+  background: light-dark(var(--mantine-color-dark-8), var(--mantine-color-dark-7));
+  color: var(--mantine-color-white);
+  border: 1px solid color-mix(in srgb, var(--mantine-color-green-5) 45%, var(--mantine-color-dark-4));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  animation: bannerSlideDown 0.22s ease-out;
+}
+
+@keyframes bannerSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .callMessageCard {
   display: flex;
   align-items: center;
@@ -136,5 +163,12 @@
 
   .miniBar > div {
     width: 100%;
+  }
+
+  .incomingBanner {
+    top: max(12px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    width: auto;
   }
 }
