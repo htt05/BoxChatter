@@ -11,6 +11,7 @@ const DEFAULT_STUN_SERVERS: RTCIceServer[] = [
 ];
 
 const RECONNECT_GRACE_MS = 10_000;
+const CONNECTING_TIMEOUT_MS = 18_000;
 
 interface UsePeerConnectionOptions {
   remoteAudioRef: RefObject<HTMLAudioElement | null>;
@@ -46,7 +47,10 @@ export function usePeerConnection({
   const localStreamRef = useRef<MediaStream | null>(null);
   const activeCallIdRef = useRef<string | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  const pendingCandidatesCallIdRef = useRef<string | null>(null);
   const disconnectTimerRef = useRef<number | null>(null);
+  const connectingTimerRef = useRef<number | null>(null);
+  const gatheredCandidateTypesRef = useRef<Set<string>>(new Set());
   const iceRestartAttemptedRef = useRef(false);
   const isCallerRef = useRef(false);
 
@@ -57,10 +61,22 @@ export function usePeerConnection({
     }
   }, []);
 
-  const cleanup = useCallback(() => {
+  const clearConnectingTimer = useCallback(() => {
+    if (connectingTimerRef.current !== null) {
+      window.clearTimeout(connectingTimerRef.current);
+      connectingTimerRef.current = null;
+    }
+  }, []);
+
+  const cleanup = useCallback((preservePendingForCallId?: string) => {
     clearDisconnectTimer();
+    clearConnectingTimer();
     activeCallIdRef.current = null;
-    pendingCandidatesRef.current = [];
+    if (!preservePendingForCallId || pendingCandidatesCallIdRef.current !== preservePendingForCallId) {
+      pendingCandidatesRef.current = [];
+      pendingCandidatesCallIdRef.current = null;
+    }
+    gatheredCandidateTypesRef.current.clear();
     iceRestartAttemptedRef.current = false;
     isCallerRef.current = false;
 
@@ -76,6 +92,7 @@ export function usePeerConnection({
     pcRef.current = null;
     if (pc) {
       pc.onicecandidate = null;
+      pc.onicecandidateerror = null;
       pc.ontrack = null;
       pc.onconnectionstatechange = null;
       pc.oniceconnectionstatechange = null;
@@ -90,11 +107,12 @@ export function usePeerConnection({
     if (audioEl) {
       audioEl.srcObject = null;
     }
-  }, [clearDisconnectTimer, remoteAudioRef]);
+  }, [clearConnectingTimer, clearDisconnectTimer, remoteAudioRef]);
 
   const flushPendingCandidates = useCallback(async (pc: RTCPeerConnection) => {
     const queue = pendingCandidatesRef.current;
     pendingCandidatesRef.current = [];
+    pendingCandidatesCallIdRef.current = null;
     for (const candidate of queue) {
       try {
         await pc.addIceCandidate(candidate);
@@ -138,18 +156,24 @@ export function usePeerConnection({
       iceServers: IceServerItem[],
       isCaller: boolean,
     ): Promise<RTCPeerConnection> => {
-      // Preserve an already-acquired mic stream obtained inside the user click gesture.
+      // Preserve an already-acquired mic stream obtained inside the user click gesture
+      // and any early ICE candidates that arrived while ICE servers were being fetched.
       const preAcquiredStream = localStreamRef.current;
       localStreamRef.current = null;
-      cleanup();
+      cleanup(callId);
       localStreamRef.current = preAcquiredStream;
       activeCallIdRef.current = callId;
       isCallerRef.current = isCaller;
 
       const stream = await acquireMicrophone();
+      const rtcIceServers = toRtcIceServers(iceServers);
+      const hasTurnServer = rtcIceServers.some((server) => {
+        const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+        return urls.some((u) => u.startsWith('turn:') || u.startsWith('turns:'));
+      });
 
       const pc = new RTCPeerConnection({
-        iceServers: toRtcIceServers(iceServers),
+        iceServers: rtcIceServers,
       });
       pcRef.current = pc;
 
@@ -159,12 +183,26 @@ export function usePeerConnection({
 
       pc.onicecandidate = (event) => {
         if (event.candidate && activeCallIdRef.current === callId) {
+          if (event.candidate.type) {
+            gatheredCandidateTypesRef.current.add(event.candidate.type);
+          }
           void invokeSendIceCandidate(callId, JSON.stringify(event.candidate.toJSON())).catch(
             () => {
               // Ignore transient ICE relay failures.
             },
           );
         }
+      };
+
+      pc.onicecandidateerror = (event) => {
+        if (activeCallIdRef.current !== callId) {
+          return;
+        }
+        console.warn('[VoiceCall] ICE candidate error:', {
+          errorCode: event.errorCode,
+          errorText: event.errorText,
+          url: event.url,
+        });
       };
 
       pc.ontrack = (event) => {
@@ -183,6 +221,28 @@ export function usePeerConnection({
           // Autoplay may be blocked until user interaction on Safari/iOS.
         });
       };
+
+      connectingTimerRef.current = window.setTimeout(() => {
+        connectingTimerRef.current = null;
+        if (activeCallIdRef.current !== callId) {
+          return;
+        }
+        if (
+          pc.connectionState !== 'connected' &&
+          pc.iceConnectionState !== 'connected' &&
+          pc.iceConnectionState !== 'completed'
+        ) {
+          console.warn('[VoiceCall] WebRTC connecting timeout:', {
+            callId,
+            connectionState: pc.connectionState,
+            iceConnectionState: pc.iceConnectionState,
+            iceGatheringState: pc.iceGatheringState,
+            hasTurnServer,
+            gatheredCandidateTypes: Array.from(gatheredCandidateTypesRef.current),
+          });
+          onConnectionFailed();
+        }
+      }, CONNECTING_TIMEOUT_MS);
 
       const scheduleFailureOrRestart = () => {
         if (activeCallIdRef.current !== callId) {
@@ -221,6 +281,7 @@ export function usePeerConnection({
           return;
         }
         if (pc.connectionState === 'connected') {
+          clearConnectingTimer();
           clearDisconnectTimer();
           iceRestartAttemptedRef.current = false;
           onConnected();
@@ -234,6 +295,7 @@ export function usePeerConnection({
           return;
         }
         if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+          clearConnectingTimer();
           clearDisconnectTimer();
           iceRestartAttemptedRef.current = false;
           onConnected();
@@ -244,7 +306,7 @@ export function usePeerConnection({
 
       return pc;
     },
-    [acquireMicrophone, cleanup, clearDisconnectTimer, onConnected, onConnectionFailed, onReconnecting, remoteAudioRef],
+    [acquireMicrophone, cleanup, clearConnectingTimer, clearDisconnectTimer, onConnected, onConnectionFailed, onReconnecting, remoteAudioRef],
   );
 
   const createAndSendOffer = useCallback(
@@ -302,6 +364,10 @@ export function usePeerConnection({
 
     const pc = pcRef.current;
     if (!pc || activeCallIdRef.current !== callId || !pc.remoteDescription) {
+      if (pendingCandidatesCallIdRef.current !== callId) {
+        pendingCandidatesRef.current = [];
+        pendingCandidatesCallIdRef.current = callId;
+      }
       pendingCandidatesRef.current.push(parsed);
       return;
     }

@@ -116,17 +116,39 @@ namespace BoxChatter.Application.Services
 
             var ttlSeconds = Math.Clamp(_callSettings.TurnCredentialTtlSeconds, 60, 86400);
             var turnUrls = _callSettings.TurnUrls
-                .Where(u => !string.IsNullOrWhiteSpace(u))
+                .Where(IsConfiguredValue)
                 .Select(u => u.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
+
+            // If non-localhost TURN URLs are configured, drop leftover localhost fallback URLs from base appsettings.
+            if (turnUrls.Any(u => !IsLocalhostUrl(u)))
+            {
+                turnUrls = turnUrls.Where(u => !IsLocalhostUrl(u)).ToList();
+            }
 
             if (turnUrls.Count > 0)
             {
-                if (!string.IsNullOrWhiteSpace(_callSettings.TurnSharedSecret))
+                if (IsConfiguredValue(_callSettings.TurnStaticUsername)
+                    && IsConfiguredValue(_callSettings.TurnStaticCredential))
+                {
+                    servers.Add(new IceServerItemResponse
+                    {
+                        Urls = turnUrls,
+                        Username = _callSettings.TurnStaticUsername.Trim(),
+                        Credential = _callSettings.TurnStaticCredential.Trim()
+                    });
+                    _logger.LogDebug(
+                        "Generated static TURN ICE servers ({TurnCount} URLs, {StunCount} STUN URLs) for user {UserId}.",
+                        turnUrls.Count,
+                        stunUrls.Count,
+                        currentUserId);
+                }
+                else if (IsConfiguredValue(_callSettings.TurnSharedSecret))
                 {
                     var expiresUnix = DateTimeOffset.UtcNow.AddSeconds(ttlSeconds).ToUnixTimeSeconds();
                     var username = $"{expiresUnix}:{currentUserId:D}";
-                    var secretBytes = Encoding.UTF8.GetBytes(_callSettings.TurnSharedSecret);
+                    var secretBytes = Encoding.UTF8.GetBytes(_callSettings.TurnSharedSecret.Trim());
                     var credential = Convert.ToBase64String(
                         HMACSHA1.HashData(secretBytes, Encoding.UTF8.GetBytes(username)));
 
@@ -136,17 +158,25 @@ namespace BoxChatter.Application.Services
                         Username = username,
                         Credential = credential
                     });
+                    _logger.LogDebug(
+                        "Generated HMAC TURN ICE servers ({TurnCount} URLs, {StunCount} STUN URLs) for user {UserId}.",
+                        turnUrls.Count,
+                        stunUrls.Count,
+                        currentUserId);
                 }
-                else if (!string.IsNullOrWhiteSpace(_callSettings.TurnStaticUsername)
-                    && !string.IsNullOrWhiteSpace(_callSettings.TurnStaticCredential))
+                else
                 {
-                    servers.Add(new IceServerItemResponse
-                    {
-                        Urls = turnUrls,
-                        Username = _callSettings.TurnStaticUsername,
-                        Credential = _callSettings.TurnStaticCredential
-                    });
+                    _logger.LogWarning(
+                        "TURN URLs are configured ({TurnCount}) but neither static credentials nor TurnSharedSecret are set. Falling back to STUN-only.",
+                        turnUrls.Count);
                 }
+            }
+            else
+            {
+                _logger.LogDebug(
+                    "No TURN URLs configured; returning {StunCount} STUN URLs for user {UserId}.",
+                    stunUrls.Count,
+                    currentUserId);
             }
 
             return new IceServersResponse
@@ -811,6 +841,23 @@ namespace BoxChatter.Application.Services
             return !string.IsNullOrWhiteSpace(_jwtSettings.SecretKey)
                 ? _jwtSettings.SecretKey
                 : _callSettings.TurnSharedSecret;
+        }
+
+        private static bool IsConfiguredValue(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            var trimmed = value.Trim();
+            return !trimmed.StartsWith("<SET_IN_", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsLocalhostUrl(string url)
+        {
+            return url.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+                || url.Contains("127.0.0.1", StringComparison.Ordinal);
         }
 
         private static string FormatCallSummaryText(CallStatus status, int durationSeconds)
