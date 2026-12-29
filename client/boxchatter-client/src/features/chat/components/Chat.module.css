@@ -396,12 +396,12 @@
 @media (max-width: 47.99em) {
   .messengerShell {
     margin-top: var(--mini-call-offset, 0px);
-    height: calc(var(--app-vvh, 100dvh) - 60px - var(--mini-call-offset, 0px));
+    height: calc(100dvh - 60px - var(--mini-call-offset, 0px));
   }
 
   .messengerShellWithBottomNav {
     height: calc(
-      var(--app-vvh, 100dvh) - 60px - 56px - var(--mini-call-offset, 0px) - env(safe-area-inset-bottom)
+      100dvh - 60px - 56px - var(--mini-call-offset, 0px) - env(safe-area-inset-bottom)
     );
   }
 
