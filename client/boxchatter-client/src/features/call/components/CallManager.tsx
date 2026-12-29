@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { ActiveCallOverlay } from '@/features/call/components/ActiveCallOverlay';
+import { IncomingCallBanner } from '@/features/call/components/IncomingCallBanner';
 import { IncomingCallModal } from '@/features/call/components/IncomingCallModal';
 import { MiniCallBar } from '@/features/call/components/MiniCallBar';
 import { useVoiceCall } from '@/features/call/hooks/useVoiceCall';
@@ -12,6 +13,8 @@ export function CallManager() {
 
   const phase = useCallStore((state) => state.phase);
   const call = useCallStore((state) => state.call);
+  const incomingDisplayMode = useCallStore((state) => state.incomingDisplayMode);
+  const setIncomingDisplayMode = useCallStore((state) => state.setIncomingDisplayMode);
   const isMuted = useCallStore((state) => state.isMuted);
   const isMinimized = useCallStore((state) => state.isMinimized);
   const elapsedSeconds = useCallStore((state) => state.elapsedSeconds);
@@ -24,7 +27,7 @@ export function CallManager() {
     <>
       <audio ref={remoteAudioRef} autoPlay playsInline style={{ display: 'none' }} />
 
-      {call && phase === 'incoming_ringing' && (
+      {call && phase === 'incoming_ringing' && incomingDisplayMode === 'fullscreen' && (
         <IncomingCallModal
           call={call}
           onAccept={() => {
@@ -32,6 +35,21 @@ export function CallManager() {
           }}
           onReject={() => {
             void rejectCall();
+          }}
+        />
+      )}
+
+      {call && phase === 'incoming_ringing' && incomingDisplayMode === 'banner' && (
+        <IncomingCallBanner
+          call={call}
+          onAccept={() => {
+            void acceptCall();
+          }}
+          onReject={() => {
+            void rejectCall();
+          }}
+          onExpand={() => {
+            setIncomingDisplayMode('fullscreen');
           }}
         />
       )}

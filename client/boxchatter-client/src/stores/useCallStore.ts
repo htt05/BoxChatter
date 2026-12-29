@@ -1,16 +1,20 @@
 import { create } from 'zustand';
 import type { CallPhase, CallSession } from '@/types/call';
 
+export type IncomingCallDisplayMode = 'fullscreen' | 'banner';
+
 interface CallState {
   phase: CallPhase;
   call: CallSession | null;
+  incomingDisplayMode: IncomingCallDisplayMode;
   isMuted: boolean;
   isMinimized: boolean;
   elapsedSeconds: number;
   statusText: string | null;
 
   startOutgoing: (call: CallSession) => void;
-  receiveIncoming: (call: CallSession) => void;
+  receiveIncoming: (call: CallSession, displayMode?: IncomingCallDisplayMode) => void;
+  setIncomingDisplayMode: (mode: IncomingCallDisplayMode) => void;
   markConnecting: (call: CallSession) => void;
   markActive: (call?: CallSession) => void;
   markReconnecting: (message?: string) => void;
@@ -25,6 +29,7 @@ interface CallState {
 export const useCallStore = create<CallState>((set) => ({
   phase: 'idle',
   call: null,
+  incomingDisplayMode: 'fullscreen',
   isMuted: false,
   isMinimized: false,
   elapsedSeconds: 0,
@@ -34,26 +39,31 @@ export const useCallStore = create<CallState>((set) => ({
     set({
       phase: 'outgoing_ringing',
       call,
+      incomingDisplayMode: 'fullscreen',
       isMuted: false,
       isMinimized: false,
       elapsedSeconds: 0,
       statusText: 'Đang gọi...',
     }),
 
-  receiveIncoming: (call) =>
+  receiveIncoming: (call, displayMode = 'fullscreen') =>
     set({
       phase: 'incoming_ringing',
       call,
+      incomingDisplayMode: displayMode,
       isMuted: false,
       isMinimized: false,
       elapsedSeconds: 0,
       statusText: 'Cuộc gọi thoại đến...',
     }),
 
+  setIncomingDisplayMode: (mode) => set({ incomingDisplayMode: mode }),
+
   markConnecting: (call) =>
     set({
       phase: 'connecting',
       call,
+      incomingDisplayMode: 'fullscreen',
       statusText: 'Đang kết nối...',
     }),
 
@@ -87,6 +97,7 @@ export const useCallStore = create<CallState>((set) => ({
       return {
         phase: 'idle',
         call: null,
+        incomingDisplayMode: 'fullscreen',
         isMuted: false,
         isMinimized: false,
         elapsedSeconds: 0,
@@ -98,6 +109,7 @@ export const useCallStore = create<CallState>((set) => ({
     set({
       phase: 'idle',
       call: null,
+      incomingDisplayMode: 'fullscreen',
       isMuted: false,
       isMinimized: false,
       elapsedSeconds: 0,
