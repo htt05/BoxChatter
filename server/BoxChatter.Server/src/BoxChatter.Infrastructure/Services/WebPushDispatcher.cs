@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using BoxChatter.Application.Helpers;
 using BoxChatter.Application.Interfaces;
 using BoxChatter.Application.Models.Settings;
@@ -18,7 +19,8 @@ namespace BoxChatter.Infrastructure.Services
         private const int DefaultTimeToLiveSeconds = 86_400;
         private static readonly JsonSerializerOptions _jsonOptions = new()
         {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
         private readonly IUserPushSubscriptionRepository _subscriptionRepository;
@@ -63,15 +65,31 @@ namespace BoxChatter.Infrastructure.Services
             var safeIcon = PushPayloadHelper.ResolveSafeHttpsIconUrl(workItem.IconUrl)
                 ?? "/web-app-manifest-192x192.png";
             var conversationIdStr = workItem.ConversationId.ToString("D");
+            var payloadType = string.IsNullOrWhiteSpace(workItem.PayloadType) ? "message" : workItem.PayloadType;
+            var resolvedTag = string.IsNullOrWhiteSpace(workItem.Tag)
+                ? $"boxchatter-conv-{conversationIdStr}"
+                : workItem.Tag;
+            var resolvedUrl = string.IsNullOrWhiteSpace(workItem.TargetUrl)
+                ? $"/messages?conv={conversationIdStr}"
+                : workItem.TargetUrl;
+            var ttlSeconds = workItem.TimeToLiveSeconds.HasValue
+                ? Math.Clamp(workItem.TimeToLiveSeconds.Value, 1, DefaultTimeToLiveSeconds)
+                : DefaultTimeToLiveSeconds;
 
             var payloadJson = JsonSerializer.Serialize(new
             {
+                type = payloadType == "message" ? null : payloadType,
                 title = PushPayloadHelper.TruncateText(workItem.Title, 80),
                 body = PushPayloadHelper.TruncateText(workItem.Body, PushPayloadHelper.MaxBodyLength),
                 icon = safeIcon,
-                tag = $"boxchatter-conv-{conversationIdStr}",
+                tag = resolvedTag,
                 conversationId = conversationIdStr,
-                url = $"/messages?conv={conversationIdStr}"
+                url = resolvedUrl,
+                callId = workItem.CallId?.ToString("D"),
+                requireInteraction = workItem.RequireInteraction ? (bool?)true : null,
+                rejectUrl = string.IsNullOrWhiteSpace(workItem.RejectUrl) ? null : workItem.RejectUrl,
+                rejectToken = string.IsNullOrWhiteSpace(workItem.RejectToken) ? null : workItem.RejectToken,
+                actions = workItem.Actions is { Count: > 0 } ? workItem.Actions : null
             }, _jsonOptions);
 
             VapidAuthentication vapidAuth;
@@ -109,7 +127,7 @@ namespace BoxChatter.Infrastructure.Services
 
                     var pushMessage = new PushMessage(payloadJson)
                     {
-                        TimeToLive = DefaultTimeToLiveSeconds,
+                        TimeToLive = ttlSeconds,
                         Urgency = PushMessageUrgency.High
                     };
 
