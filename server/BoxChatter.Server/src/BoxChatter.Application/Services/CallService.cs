@@ -825,7 +825,7 @@ namespace BoxChatter.Application.Services
                 TimeToLiveSeconds: ttl,
                 Tag: $"boxchatter-call-{call.Id:D}",
                 RequireInteraction: true,
-                TargetUrl: $"/messages?conv={call.ConversationId:D}&call={call.Id:D}&callAction=accept",
+                TargetUrl: $"/messages?conv={call.ConversationId:D}&call={call.Id:D}&callAction=ring",
                 CallId: call.Id,
                 RejectUrl: rejectUrl,
                 RejectToken: rejectToken,

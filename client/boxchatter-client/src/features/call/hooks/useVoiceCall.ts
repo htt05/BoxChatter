@@ -15,6 +15,8 @@ import {
   registerCallSignalHandlers,
   registerStartCallRequester,
 } from '@/features/call/utils/callSignalBus';
+import { getViewportFlags } from '@/features/notifications/hooks/useMessageNotifier';
+import { isConversationActivelyViewed } from '@/features/notifications/utils/messageNotificationHelpers';
 import {
   invokeAcceptCall,
   invokeCancelCall,
@@ -287,7 +289,17 @@ export function useVoiceCall(remoteAudioRef: RefObject<HTMLAudioElement | null>)
           return;
         }
         hasPlayedConnectedToneRef.current = false;
-        useCallStore.getState().receiveIncoming(incoming);
+        const { isMobile, isTabletOrBelow } = getViewportFlags();
+        const isViewingConversation = isConversationActivelyViewed({
+          conversationId: incoming.conversationId,
+          pathname: typeof window !== 'undefined' ? window.location.pathname : '/',
+          search: typeof window !== 'undefined' ? window.location.search : '',
+          isMobile,
+          isTabletOrBelow,
+        });
+        useCallStore
+          .getState()
+          .receiveIncoming(incoming, isViewingConversation ? 'fullscreen' : 'banner');
         startIncomingRingtone();
         // Pre-warm ICE/TURN credentials so ReceiveOffer doesn't stall waiting for HTTP.
         void getIceServers();
