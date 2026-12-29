@@ -164,6 +164,34 @@ namespace BoxChatter.Infrastructure.Repositories
             return matches.Select(n => n.Id).ToList();
         }
 
+        /// <inheritdoc />
+        public async Task<int> DeleteOldReadNotificationsAsync(
+            DateTime cutoffUtc,
+            CancellationToken cancellationToken = default)
+        {
+            if (_dbContext.Database.IsRelational())
+            {
+                return await _dbContext.Notifications
+                    .IgnoreQueryFilters()
+                    .Where(n => n.IsRead && n.CreatedAt < cutoffUtc)
+                    .ExecuteDeleteAsync(cancellationToken);
+            }
+
+            var stale = await _dbContext.Notifications
+                .IgnoreQueryFilters()
+                .Where(n => n.IsRead && n.CreatedAt < cutoffUtc)
+                .ToListAsync(cancellationToken);
+
+            if (stale.Count == 0)
+            {
+                return 0;
+            }
+
+            _dbContext.Notifications.RemoveRange(stale);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return stale.Count;
+        }
+
         private static IQueryable<NotificationResponse> ProjectNotifications(IQueryable<Notification> query)
         {
             return query.Select(n => new NotificationResponse

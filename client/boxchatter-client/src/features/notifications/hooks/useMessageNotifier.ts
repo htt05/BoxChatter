@@ -26,7 +26,7 @@ import type { ConversationItem, MessageItem } from '@/types/chat';
 
 const MOBILE_MEDIA_QUERY = '(max-width: 47.99em)';
 const TABLET_MEDIA_QUERY = '(max-width: 74.99em)';
-const BACKGROUND_REFRESH_THRESHOLD_MS = 5000;
+const BACKGROUND_REFRESH_THRESHOLD_MS = 30_000;
 
 export function getViewportFlags(): { isMobile: boolean; isTabletOrBelow: boolean } {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -230,7 +230,14 @@ export function useMessageNotifier(): void {
 
       if (hiddenDuration >= BACKGROUND_REFRESH_THRESHOLD_MS || !isSignalRConnected) {
         void queryClient.invalidateQueries({ queryKey: ['conversations'] });
-        void queryClient.invalidateQueries({ queryKey: ['messages'] });
+        const chatState = useChatStore.getState();
+        const openIds = new Set<string>(chatState.openWindows);
+        if (chatState.activeConversationId) {
+          openIds.add(chatState.activeConversationId);
+        }
+        for (const convId of openIds) {
+          void queryClient.invalidateQueries({ queryKey: ['messages', convId] });
+        }
       }
     };
 

@@ -19,11 +19,13 @@ export const authApi = {
     return data;
   },
 
-  refreshToken: async (refreshToken?: string | null): Promise<AuthResponse> => {
+  refreshToken: async (refreshToken?: string | null, timeoutMs?: number): Promise<AuthResponse> => {
     const token = refreshToken ?? getStoredRefreshToken();
-    const { data } = await axiosClient.post<AuthResponse>('/api/auth/refresh-token', {
-      refreshToken: token,
-    });
+    const { data } = await axiosClient.post<AuthResponse>(
+      '/api/auth/refresh-token',
+      { refreshToken: token },
+      timeoutMs ? { timeout: timeoutMs } : undefined,
+    );
     return data;
   },
 

@@ -97,5 +97,19 @@ namespace BoxChatter.Application.Interfaces
             string externalSource,
             IEnumerable<string> externalPostIds,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Retrieves a batch of expired external posts (including soft-deleted rows and media items) for retention cleanup.
+        /// </summary>
+        Task<IReadOnlyList<Post>> GetExpiredExternalPostsAsync(
+            string externalSource,
+            DateTime cutoffUtc,
+            int batchSize,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Permanently removes the specified posts along with their dependent media, likes, and comments.
+        /// </summary>
+        void RemovePostsHard(IEnumerable<Post> posts);
     }
 }

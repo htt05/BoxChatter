@@ -5,6 +5,7 @@ using BoxChatter.Domain.Enums;
 using BoxChatter.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace BoxChatter.API.Hubs
 {
@@ -14,6 +15,8 @@ namespace BoxChatter.API.Hubs
     [Authorize]
     public class ChatterHub : Hub
     {
+        private static readonly TimeSpan _membershipCacheDuration = TimeSpan.FromMinutes(2);
+
         private readonly IPresenceTracker _presenceTracker;
         private readonly IConversationRepository _conversationRepository;
         private readonly IConversationService _conversationService;
@@ -21,6 +24,7 @@ namespace BoxChatter.API.Hubs
         private readonly IFriendshipRepository _friendshipRepository;
         private readonly IUserRepository _userRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IMemoryCache _memoryCache;
         private readonly ILogger<ChatterHub> _logger;
 
         /// <summary>
@@ -34,6 +38,7 @@ namespace BoxChatter.API.Hubs
             IFriendshipRepository friendshipRepository,
             IUserRepository userRepository,
             IUnitOfWork unitOfWork,
+            IMemoryCache memoryCache,
             ILogger<ChatterHub> logger)
         {
             _presenceTracker = presenceTracker;
@@ -43,6 +48,7 @@ namespace BoxChatter.API.Hubs
             _friendshipRepository = friendshipRepository;
             _userRepository = userRepository;
             _unitOfWork = unitOfWork;
+            _memoryCache = memoryCache;
             _logger = logger;
         }
 
@@ -178,8 +184,18 @@ namespace BoxChatter.API.Hubs
             var userId = Context.User?.GetCurrentUserId()
                 ?? throw new HubException("Unauthorized.");
 
-            var participant = await _conversationRepository.GetParticipantAsync(conversationId, userId);
-            if (participant is null)
+            var cacheKey = $"hub:member:{conversationId:N}:{userId:N}";
+            if (!_memoryCache.TryGetValue(cacheKey, out bool isMember))
+            {
+                var participant = await _conversationRepository.GetParticipantAsync(conversationId, userId);
+                isMember = participant is not null;
+                if (isMember)
+                {
+                    _memoryCache.Set(cacheKey, true, _membershipCacheDuration);
+                }
+            }
+
+            if (!isMember)
             {
                 throw new HubException("You are not a participant of this conversation.");
             }

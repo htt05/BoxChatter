@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 import { AppShell, Box, Drawer } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { Outlet, useLocation } from 'react-router-dom';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { ChangePasswordModal } from '@/features/auth/components/ChangePasswordModal';
 import { CallManager } from '@/features/call/components/CallManager';
 import { FloatingChatDock } from '@/features/chat/components/FloatingChatDock';
+import { useConversationPresenceSync } from '@/features/chat/hooks/useChat';
 import { AppHeader } from '@/features/layout/components/AppHeader';
 import { ContactsAside } from '@/features/layout/components/ContactsAside';
 import { MobileBottomNav } from '@/features/layout/components/MobileBottomNav';
@@ -20,12 +21,14 @@ import { useChatStore } from '@/stores/useChatStore';
 
 export function MainLayout() {
   useSignalR();
+  useConversationPresenceSync();
   useMessageNotifier();
   useDocumentTitleUnreadBadge();
   useInitialUnreadNotice();
 
   const location = useLocation();
   const isMobile = useIsMobile();
+  const isDesktopAside = useMediaQuery('(min-width: 75em)') ?? false;
   const isMessagesRoute = location.pathname.startsWith('/messages');
   const isMobileThreadOpen = useChatStore((state) => state.isMobileThreadOpen);
 
@@ -79,14 +82,14 @@ export function MainLayout() {
         {isMessagesRoute ? (
           <Outlet />
         ) : (
-          <Box maw={960} mx="auto" pb={{ base: 72, sm: 0 }}>
+          <Box maw={960} mx="auto" pb={{ base: 'calc(72px + env(safe-area-inset-bottom, 0px))', sm: 0 }}>
             <BrowserNotificationBanner />
             <Outlet />
           </Box>
         )}
       </AppShell.Main>
 
-      {!isMessagesRoute && <ContactsAside />}
+      {!isMessagesRoute && isDesktopAside && <ContactsAside />}
 
       {isMobile && !(isMessagesRoute && isMobileThreadOpen) && <MobileBottomNav />}
 

@@ -799,7 +799,14 @@ export function useSignalR(): void {
       if (shouldInvalidate) {
         void queryClient.invalidateQueries({ queryKey: ['conversations'] });
         void queryClient.invalidateQueries({ queryKey: friendQueryKeys.all });
-        void queryClient.invalidateQueries({ queryKey: ['messages'] });
+        const chatState = useChatStore.getState();
+        const openIds = new Set<string>(chatState.openWindows);
+        if (chatState.activeConversationId) {
+          openIds.add(chatState.activeConversationId);
+        }
+        for (const convId of openIds) {
+          void queryClient.invalidateQueries({ queryKey: ['messages', convId] });
+        }
         void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all });
       }
     };
