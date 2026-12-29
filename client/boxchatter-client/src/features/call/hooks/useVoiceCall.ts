@@ -161,6 +161,8 @@ export function useVoiceCall(remoteAudioRef: RefObject<HTMLAudioElement | null>)
         hasPlayedConnectedToneRef.current = false;
         useCallStore.getState().startOutgoing(session);
         startOutgoingRingback();
+        // Pre-warm ICE/TURN credentials while ringing so offer creation is instant on accept.
+        void getIceServers();
       } catch (error) {
         peer.cleanup();
         mantineNotifications.show({
@@ -170,7 +172,7 @@ export function useVoiceCall(remoteAudioRef: RefObject<HTMLAudioElement | null>)
         });
       }
     },
-    [peer],
+    [peer, getIceServers],
   );
 
   const acceptCall = useCallback(
@@ -287,6 +289,8 @@ export function useVoiceCall(remoteAudioRef: RefObject<HTMLAudioElement | null>)
         hasPlayedConnectedToneRef.current = false;
         useCallStore.getState().receiveIncoming(incoming);
         startIncomingRingtone();
+        // Pre-warm ICE/TURN credentials so ReceiveOffer doesn't stall waiting for HTTP.
+        void getIceServers();
       },
       onCallAccepted: (accepted: CallSession) => {
         const currentCall = useCallStore.getState().call;
