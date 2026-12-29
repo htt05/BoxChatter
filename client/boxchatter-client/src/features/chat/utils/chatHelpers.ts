@@ -28,8 +28,12 @@ export function formatConversationStatus(
   const lastSeen = lastSeenOverride ?? conversation.lastSeen;
   if (lastSeen) {
     const relative = formatRelativeTime(lastSeen);
+    if (!relative) {
+      return { text: 'Ngoại tuyến', isOnline: false };
+    }
+
     return {
-      text: relative ? `Hoạt động ${relative}` : 'Ngoại tuyến',
+      text: relative === 'Vừa xong' ? 'Truy cập gần đây' : `Truy cập ${relative}`,
       isOnline: false,
     };
   }
