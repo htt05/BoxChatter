@@ -74,6 +74,8 @@ export function ChatInput({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const imeResetInputRef = useRef<HTMLInputElement | null>(null);
+  const imeRefocusRafRef = useRef<number | null>(null);
   const lastSubmittedTextRef = useRef<string>('');
   const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
   const typingTimeoutRef = useRef<number | null>(null);
@@ -184,6 +186,10 @@ export function ChatInput({
 
   useEffect(() => {
     return () => {
+      if (imeRefocusRafRef.current !== null) {
+        window.cancelAnimationFrame(imeRefocusRafRef.current);
+        imeRefocusRafRef.current = null;
+      }
       uploadTokenRef.current += 1;
       uploadAbortRef.current?.abort();
       uploadAbortRef.current = null;
@@ -362,26 +368,44 @@ export function ChatInput({
       return;
     }
 
-    // Keep first-responder on the textarea synchronously within the user tap gesture;
-    // swapping through a hidden 1x1 input + rAF refocus breaks the iOS standalone PWA keyboard.
-    refocusTextarea();
-    if (shouldInsertNewlineOnEnter) {
-      try {
-        el.setSelectionRange(0, el.value.length);
-        if (typeof document.execCommand === 'function') {
-          document.execCommand('delete', false);
-        }
-      } catch {
-        // Ignore unsupported execCommand failures and fall through to direct clear.
-      }
-    }
-
     el.value = '';
     try {
       el.setSelectionRange(0, 0);
     } catch {
       // Ignore selection range errors on detached elements.
     }
+
+    if (shouldInsertNewlineOnEnter) {
+      const imeResetEl = imeResetInputRef.current;
+      if (imeResetEl && !disabled) {
+        // Transfer first-responder for one frame through a hidden editable input inside the
+        // user gesture. This forces iOS UIKit to tear down the stale Vietnamese Telex IME and
+        // Shift/auto-capitalize session without collapsing the software keyboard.
+        imeResetEl.focus({ preventScroll: true });
+        if (imeRefocusRafRef.current !== null) {
+          window.cancelAnimationFrame(imeRefocusRafRef.current);
+        }
+        imeRefocusRafRef.current = window.requestAnimationFrame(() => {
+          imeRefocusRafRef.current = null;
+          const active = document.activeElement;
+          if (
+            textareaRef.current &&
+            !disabled &&
+            (active === imeResetEl || !active || active === document.body)
+          ) {
+            textareaRef.current.focus({ preventScroll: true });
+            try {
+              textareaRef.current.setSelectionRange(0, 0);
+            } catch {
+              // Ignore selection range errors on detached elements.
+            }
+          }
+        });
+        return;
+      }
+    }
+
+    refocusTextarea();
   };
 
   const handleSubmit = async () => {
@@ -588,6 +612,31 @@ export function ChatInput({
           </Group>
         </Paper>
       )}
+
+      <input
+        id={`chat-ime-reset-${conversationId}`}
+        name="chatImeReset"
+        ref={imeResetInputRef}
+        type="text"
+        tabIndex={-1}
+        aria-hidden="true"
+        autoCapitalize="sentences"
+        autoCorrect="on"
+        spellCheck
+        enterKeyHint="enter"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: 1,
+          height: 1,
+          opacity: 0,
+          fontSize: 16,
+          padding: 0,
+          border: 0,
+          pointerEvents: 'none',
+        }}
+      />
 
       <input
         id={`chat-media-upload-${conversationId}`}
